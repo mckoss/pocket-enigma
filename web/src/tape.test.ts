@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { Enigma, defaultSettings, type Settings } from './enigma';
-import { Tape } from './tape';
+import { Tape, spellDigits } from './tape';
 
 function settings(overrides: Partial<Settings> = {}): Settings {
   return { ...defaultSettings(), position: ['A', 'A', 'A'], ...overrides };
 }
+
+describe('spellDigits', () => {
+  it('spells out each digit in English', () => {
+    expect(spellDigits('0123456789')).toBe('ZEROONETWOTHREEFOURFIVESIXSEVENEIGHTNINE');
+    expect(spellDigits('Meet at 0730, pier 4.')).toBe('Meet at ZEROSEVENTHREEZERO, pier FOUR.');
+  });
+
+  it('leaves text without digits alone', () => {
+    expect(spellDigits('Hello, World!')).toBe('Hello, World!');
+    expect(spellDigits('')).toBe('');
+  });
+});
 
 describe('Tape', () => {
   it('records each letter typed and the letter that lit', () => {

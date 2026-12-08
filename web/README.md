@@ -55,7 +55,7 @@ Android app's `../res` directory, so both apps share one set of media.
   a wide screen the paper goes beside it. The closed lid, being plain wood,
   stretches to cover both.
 - There is no Message tab. The paper record does its job: Paste types a whole
-  text through the machine, Copy copies the result (browsers do not allow
+  text through the machine (spelling out digits, as `7` to SEVEN), Copy copies the result (browsers do not allow
   copying on every keystroke, as the Android app did), Undo takes back a
   letter and turns the rotors back, and Clear wipes the paper and returns the
   rotors to the Start position.
