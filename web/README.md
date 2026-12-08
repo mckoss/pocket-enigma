@@ -72,6 +72,12 @@ Android app's `../res` directory, so both apps share one set of media.
   It decodes by itself if the receiver's machine is set up like the sender's;
   otherwise the receiver chooses the sender's settings, and the paper is
   re-run through them to show the original text.
+- A link written on the passkey of the day also carries that date
+  (`#m=DLTBB&d=2026-12-8`), and the receiving machine is set for it (with the
+  receiver's own prefix), so the message decodes however much later it is
+  opened. The prefix is never in a link; nor is a date when the sender uses a
+  fixed passkey or has changed the setup by hand, and the receiver's machine
+  is then left alone.
 - The app does not start at I-II-III MCK but from a passkey. By default that
   is the passkey of the day: today's date (`2026-12-8`), so every copy of the
   app has the same setup on the same date and links decode by themselves.
@@ -83,9 +89,10 @@ Android app's `../res` directory, so both apps share one set of media.
   changed, and the button beside the prefix ("Use prefix", or "Use today's
   date" when the prefix is empty) goes back to the passkey of the day. The
   prefix and a fixed passkey are kept in `localStorage`; other settings
-  changes are not kept. While following the date, an app left open moves to
-  the new day's setup when the next message starts (its first letter, Clear,
-  or a link arriving), never under a message already on the paper.
+  changes are not kept. While following the date, the setup is today's when
+  the app opens and never changes by itself, even past midnight: Clear (or
+  the button beside the prefix) moves a machine on another day's setup to
+  today's, and a dated link sets it for the day the message was written.
 - Settings has a Passkey: a date, word or phrase that sets the rotors, start,
   rings and plugboard. It uses the same algorithm as the
   [Enigma Simulator](https://mckoss.com/enigma-simulator-js/), so the same

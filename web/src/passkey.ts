@@ -39,8 +39,13 @@ export function datePasskey(date = new Date()): string {
  * their own that still changes every day, such as "kitten-2026-12-8".
  */
 export function dailyPasskey(prefix: string, date = new Date()): string {
+  return withPrefix(prefix, datePasskey(date));
+}
+
+/** The passkey of the day for a date written as datePasskey writes it. */
+export function withPrefix(prefix: string, date: string): string {
   prefix = prefix.trim();
-  return prefix ? `${prefix}-${datePasskey(date)}` : datePasskey(date);
+  return prefix ? `${prefix}-${date}` : date;
 }
 
 // --- What is remembered on this device ---
