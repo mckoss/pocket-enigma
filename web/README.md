@@ -13,7 +13,7 @@ Live at <https://mckoss.com/pocket-enigma/>.
   and Copy link makes a link that delivers the message to someone else.
 - **Settings**: rotors, start position, ring settings and plugboard, or a
   passkey that sets all four. The app starts from the passkey: your own if
-  you have set one, otherwise today's date.
+  you have set one, otherwise today's date. Sound effects can be turned off.
 - **Info**: background and instructions.
 
 ## Develop
@@ -42,6 +42,7 @@ which `nvm use` and the deploy workflow both read.
                        github.com/mckoss/enigma-simulator-js
     src/main.ts        tabs, paper record and settings (port of EnigmaApp.java)
     src/sound.ts       sound effects
+    src/store.ts       preferences remembered on the device
     src/toast.ts       hint messages
     public/            app icons (regenerate with scripts/make-icons.py)
 

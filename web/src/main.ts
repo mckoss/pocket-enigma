@@ -22,7 +22,7 @@ import { Enigma, ROTOR_NAMES, chFromI, defaultSettings, groupLetters } from './e
 import { dailyPasskey, loadPasskey, loadPrefix, savePasskey, savePrefix, settingsFromPasskey } from './passkey';
 import { MAX_LETTERS, lettersFromHash, messageLink } from './link';
 import { EnigmaView } from './sim';
-import { play, unlock } from './sound';
+import { play, setSoundEnabled, soundEnabled, unlock } from './sound';
 import { Tape, spellDigits } from './tape';
 import { announce, hideToast, showToast } from './toast';
 
@@ -577,6 +577,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && tape.length === 0 && !receiving) followDate();
 });
 showPasskeyStatus();
+
+// Sound effects on or off.
+const soundToggle = byId<HTMLInputElement>('sound');
+soundToggle.checked = soundEnabled();
+soundToggle.addEventListener('change', () => {
+  setSoundEnabled(soundToggle.checked);
+  play('keyDown'); // A click to confirm they are on (silent if they are off)
+});
 
 // --- Tabs ---
 

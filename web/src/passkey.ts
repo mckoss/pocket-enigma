@@ -11,6 +11,7 @@
 
 import { ROTOR_NAMES, type Settings, chFromI } from './enigma';
 import { Random } from './random';
+import { load, save } from './store';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -46,23 +47,6 @@ export function dailyPasskey(prefix: string, date = new Date()): string {
 
 const PASSKEY_KEY = 'pocket-enigma.passkey';
 const PREFIX_KEY = 'pocket-enigma.prefix';
-
-function load(key: string): string | null {
-  try {
-    return localStorage.getItem(key) || null;
-  } catch {
-    return null; // Storage is not available (some private modes)
-  }
-}
-
-function save(key: string, value: string | null): void {
-  try {
-    if (value) localStorage.setItem(key, value);
-    else localStorage.removeItem(key);
-  } catch {
-    // Not remembered: the value still applies until the app is closed.
-  }
-}
 
 /** A fixed passkey of the user's own, or null if the app is following the date. */
 export function loadPasskey(): string | null {
