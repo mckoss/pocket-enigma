@@ -40,9 +40,10 @@ Android app's `../res` directory, so both apps share one set of media.
 
 ## Differences from the Android app
 
-- The machine always keeps the proportions of its photo, at the full width
-  of a phone screen, where the Android app stretches it to fit. Only the closed
-  lid stretches to cover the screen.
+- The photo is never stretched. On a tall (phone) screen it is drawn at full
+  width and cut along the dark gutter between the lamp board and the
+  keyboard; only that gutter is lengthened, so the keyboard sits at the bottom
+  of the screen. The closed lid, being plain wood, stretches to cover it all.
 - One machine setup is shared by all tabs. Turning a rotor on the simulator
   changes the Start position in Settings, and the simulator keeps its place
   when you switch tabs (it resets only when a setting changes).
