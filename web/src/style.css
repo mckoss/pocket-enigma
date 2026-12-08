@@ -646,6 +646,33 @@ fieldset,
   margin: 0.6rem 0 0;
 }
 
+.preferences {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--line);
+}
+
+/* The whole label is the target, so the box itself can stay a normal size. */
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: var(--target-size);
+  padding-inline-end: 0.5rem;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 /* --- Info --- */
 
 .prose h2 {
