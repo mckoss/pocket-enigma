@@ -7,10 +7,11 @@
 
     https://example.com/pocket-enigma/#m=DLTBBQVPQV&d=2026-12-8
 
-  A link written on the passkey of the day also says which day that was, so
+  A link written on a passkey that ends in a date (the passkey of the day, or
+  one the sender typed, such as "2026-12-8") also says which day that was, so
   the receiving machine can be set for the same day however much later it is
-  opened. The date is no secret; a secret prefix, or a passkey of the
-  sender's own, is never put in a link.
+  opened. Only the date is put in the link: it is no secret, and whatever
+  comes before it in the passkey is.
 */
 
 /** Longest message taken from a link. */
