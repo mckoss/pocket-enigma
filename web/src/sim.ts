@@ -341,9 +341,12 @@ export class EnigmaView {
     // that is still held or still showing out its minimum time.
     if (this.keySource !== null) this.doKeyUp();
 
+    // Ask for the letter first: typing can change the machine's setup (a new
+    // day's key), which lets go of whatever key is held.
+    const chLight = this.callbacks.type(ch);
     this.keySource = source;
     this.msDown = performance.now();
-    this.chLight = this.callbacks.type(ch);
+    this.chLight = chLight;
 
     play('keyDown');
     if (!quiet) this.callbacks.announce(`${ch} lights ${this.chLight}`);

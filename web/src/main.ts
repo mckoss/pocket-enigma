@@ -154,6 +154,7 @@ function typeText(text: string): void {
     return;
   }
   sim.dropKey();
+  if (tape.length === 0) followDate();
   const count = tape.typeText(letters.slice(0, MAX_LETTERS));
   play('keyDown');
   if (letters.length > MAX_LETTERS) showToast(`Pasted the first ${MAX_LETTERS.toLocaleString()} letters.`);
@@ -181,6 +182,7 @@ byId('paste').addEventListener('click', () => void paste());
 
 const sim = new EnigmaView(byId<HTMLCanvasElement>('sim'), machine, {
   type(ch) {
+    if (tape.length === 0) followDate(); // A new message starts on today's setup
     const lit = tape.type(ch);
     renderPaper();
     return lit;
@@ -556,7 +558,8 @@ function useTodaysDate(): void {
 /**
  * While following the date, move on to today's setup if the date has changed
  * since the last one was taken (the app can stay open for days). Called only
- * when a message is about to start, so nothing on the paper changes under
+ * when a message is about to start (its first letter, a paste onto an empty
+ * sheet, Clear, or a link arriving), so nothing on the paper changes under
  * the reader.
  */
 function followDate(): void {
