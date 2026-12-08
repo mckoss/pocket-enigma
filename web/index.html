@@ -90,6 +90,12 @@
             </div>
 
             <canvas id="sim" role="img" aria-label="Enigma machine"></canvas>
+
+            <!-- The wooden lid, over the whole case until it is pressed and swings up. -->
+            <button type="button" id="lid" class="lid">
+              <span id="lid-note" class="lid-note" hidden>A message has arrived</span>
+              <span class="lid-text">Press to open</span>
+            </button>
           </div>
         </div>
       </section>
@@ -99,17 +105,17 @@
         <div class="page">
           <fieldset>
             <legend>Rotors</legend>
-            <div class="selects" id="rotors"></div>
+            <div class="wheels" id="rotors"></div>
           </fieldset>
 
           <fieldset>
             <legend>Start</legend>
-            <div class="selects" id="start"></div>
+            <div class="wheels" id="start"></div>
           </fieldset>
 
           <fieldset>
             <legend>Rings</legend>
-            <div class="selects" id="rings"></div>
+            <div class="wheels" id="rings"></div>
           </fieldset>
 
           <div class="field">
@@ -203,7 +209,7 @@
 
           <h2>Using the simulator</h2>
           <ul>
-            <li>Press on the lid to open the machine.</li>
+            <li>Press on the lid to open the machine: it swings up out of the way.</li>
             <li>Press and hold a key to light up its code letter. On a computer you can type instead.</li>
             <li>Drag a rotor window, or the thumbwheel to its right, up or down to turn that rotor.</li>
             <li>
@@ -264,8 +270,16 @@
           </p>
 
           <h2>Settings</h2>
+          <p>
+            The rotors, start letters and rings are set on wheels: slide a wheel up or down, or press the value
+            showing above or below the one in the middle. With a mouse, use the arrows beside it; from the
+            keyboard, the arrow keys, or type the value.
+          </p>
           <ul>
-            <li><strong>Rotors</strong>: which three of the five rotors are fitted, left to right.</li>
+            <li>
+              <strong>Rotors</strong>: which three of the five rotors are fitted, left to right. Choosing one
+              that is already fitted swaps the two.
+            </li>
             <li>
               <strong>Start</strong>: the letters showing in the rotor windows before the first key press. Turning
               the rotors on the simulator changes this too.

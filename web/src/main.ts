@@ -22,6 +22,7 @@ import { Enigma, ROTOR_NAMES, chFromI, defaultSettings, groupLetters } from './e
 import { datePasskey, loadPasskey, loadPrefix, savePasskey, savePrefix, settingsFromPasskey, withPrefix } from './passkey';
 import { MAX_LETTERS, messageFromHash, messageLink } from './link';
 import { EnigmaView } from './sim';
+import { Wheel } from './wheel';
 import { play, setSoundEnabled, soundEnabled, unlock } from './sound';
 import { Tape, spellDigits } from './tape';
 import { announce, hideToast, showToast } from './toast';
@@ -196,15 +197,13 @@ const sim = new EnigmaView(byId<HTMLCanvasElement>('sim'), machine, {
   },
   onRotorsSet(position) {
     settings.position = position.map(chFromI);
-    startSelects.forEach((select, i) => (select.value = settings.position[i]));
+    startWheels.forEach((wheel, i) => (wheel.value = settings.position[i]));
     renderPaper();
   },
   onLidOpened() {
     hideToast();
-    simCase.classList.remove('lid-closed');
-    if (incoming) startReceiving();
+    raiseLid();
   },
-  toast: showToast,
   announce,
 });
 
@@ -213,8 +212,41 @@ function simIsShowing(): boolean {
 }
 
 // Typing on a physical keyboard works the machine's keys.
+// --- The lid: plain wood over the whole case, hinged along the top ---
+
+const lid = byId<HTMLButtonElement>('lid');
+const lidNote = byId('lid-note');
+let lidOpening = false;
+
+lid.addEventListener('click', () => {
+  if (!lidOpening) sim.open();
+});
+
+/** Swing the lid up out of sight, then carry on with whatever was waiting under it. */
+function raiseLid(): void {
+  const hadFocus = document.activeElement === lid;
+  lidOpening = true;
+  sim.keysLocked = true;
+  simCase.classList.remove('lid-closed'); // The machine and paper are there beneath it
+  lid.classList.add('opening');
+
+  const opened = () => {
+    lid.hidden = true;
+    lid.classList.remove('opening');
+    lidNote.hidden = true;
+    lidOpening = false;
+    sim.keysLocked = false;
+    if (hadFocus) paperScroll.focus({ preventScroll: true });
+    if (incoming) startReceiving();
+  };
+  // With no motion to wait for (reduced motion, or another tab showing) it is open at once.
+  const motion = lid.getAnimations({ subtree: true });
+  if (motion.length === 0) opened();
+  else void Promise.allSettled(motion.map((animation) => animation.finished)).then(opened);
+}
+
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || !simIsShowing()) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || !simIsShowing() || lidOpening) return;
   if (receiving && sim.isOpen) return; // Hands off while a message arrives
   if (e.key === 'Backspace') {
     e.preventDefault();
@@ -272,8 +304,13 @@ function takeLink(): void {
   incomingDate = date;
 
   if (!simIsShowing() && !settingsError) selectTab(byId<HTMLButtonElement>('tab-sim'));
-  if (sim.isLidClosed) showToast('A message has arrived. Press on cover to open.');
-  else startReceiving();
+  if (sim.isLidClosed) {
+    // A note on the lid; the message is typed once it has been opened.
+    lidNote.hidden = false;
+    announce('A message has arrived. Open the lid to read it.');
+  } else if (!lidOpening) {
+    startReceiving();
+  }
 }
 
 /** Start typing the arriving message on the machine, on a clean sheet. */
@@ -409,30 +446,32 @@ if ('CommandEvent' in window) {
 
 // --- Settings ---
 
-function makeSelects(containerId: string, options: readonly string[], values: string[], what: string) {
+/** A row of three thumbwheels, one for each rotor position. */
+function makeWheels(containerId: string, options: readonly string[], values: string[], what: string): Wheel[] {
   const container = byId(containerId);
   return values.map((value, i) => {
-    const select = document.createElement('select');
-    select.setAttribute('aria-label', `${POSITIONS[i]} ${what}`);
-    for (const option of options) select.add(new Option(option, option));
-    select.value = value;
-    container.append(select);
-    return select;
+    const wheel = new Wheel(options, value, `${POSITIONS[i]} ${what}`);
+    wheel.onstep = () => play('rotor');
+    container.append(wheel.element);
+    return wheel;
   });
 }
 
-const rotorSelects = makeSelects('rotors', ROTOR_NAMES, settings.rotors, 'rotor');
-const startSelects = makeSelects('start', ALPHA, settings.position, 'rotor start position');
-const ringSelects = makeSelects('rings', ALPHA, settings.rings, 'rotor ring setting');
+const rotorWheels = makeWheels('rotors', ROTOR_NAMES, settings.rotors, 'rotor');
+const startWheels = makeWheels('start', ALPHA, settings.position, 'rotor start position');
+const ringWheels = makeWheels('rings', ALPHA, settings.rings, 'rotor ring setting');
+/** The rotor in each place, as last settled. */
+let fitted = [...settings.rotors];
 const plugboard = byId<HTMLInputElement>('plugboard');
 plugboard.value = settings.plugs;
 const plugError = byId('plug-error');
 
 /** Read the settings controls and set up the machine from them. */
 function updateSettings(): void {
-  settings.rotors = rotorSelects.map((select) => select.value);
-  settings.position = startSelects.map((select) => select.value);
-  settings.rings = ringSelects.map((select) => select.value);
+  settings.rotors = rotorWheels.map((wheel) => wheel.value);
+  settings.position = startWheels.map((wheel) => wheel.value);
+  settings.rings = ringWheels.map((wheel) => wheel.value);
+  fitted = [...settings.rotors];
   settings.plugs = plugboard.value;
 
   // The message on the paper is run through the newly set-up machine.
@@ -456,30 +495,17 @@ function showPlugError(): void {
   plugboard.setAttribute('aria-invalid', String(Boolean(settingsError)));
 }
 
-rotorSelects.forEach((select, iMe) => {
-  let previous = select.value;
-  select.addEventListener('change', () => {
+rotorWheels.forEach((wheel, iMe) => {
+  wheel.onchange = () => {
     // A rotor can only be in one place: if it is already fitted elsewhere,
     // swap it with the rotor that was here.
-    for (const other of rotorSelects) {
-      if (other !== select && other.value === select.value) {
-        other.value = previous;
-        other.dispatchEvent(new Event('swap'));
-      }
-    }
-    previous = select.value;
-    play('rotor');
+    const iOther = rotorWheels.findIndex((other, i) => i !== iMe && other.value === wheel.value);
+    if (iOther >= 0) rotorWheels[iOther].value = fitted[iMe];
     updateSettings();
-  });
-  select.addEventListener('swap', () => (previous = rotorSelects[iMe].value));
+  };
 });
 
-for (const select of [...startSelects, ...ringSelects]) {
-  select.addEventListener('change', () => {
-    play('rotor');
-    updateSettings();
-  });
-}
+for (const wheel of [...startWheels, ...ringWheels]) wheel.onchange = updateSettings;
 
 // Don't nag about a half-typed pair: the error shows once the field is left
 // (or on trying to leave the tab), and clears as soon as it is fixed.
@@ -516,12 +542,9 @@ function showPasskeyStatus(): void {
 /** Set the controls, and so the machine, from a passkey. */
 function applyPasskey(passkey: string): void {
   const key = settingsFromPasskey(passkey);
-  rotorSelects.forEach((select, i) => {
-    select.value = key.rotors[i];
-    select.dispatchEvent(new Event('swap'));
-  });
-  startSelects.forEach((select, i) => (select.value = key.position[i]));
-  ringSelects.forEach((select, i) => (select.value = key.rings[i]));
+  rotorWheels.forEach((wheel, i) => (wheel.value = key.rotors[i]));
+  startWheels.forEach((wheel, i) => (wheel.value = key.position[i]));
+  ringWheels.forEach((wheel, i) => (wheel.value = key.rings[i]));
   plugboard.value = key.plugs;
   updateSettings();
   showPlugError();
@@ -695,5 +718,4 @@ if (!Object.hasOwn(HTMLElement.prototype, 'focusGroup')) {
 // --- Go ---
 
 renderPaper();
-sim.showStartupHint();
 takeLink();
