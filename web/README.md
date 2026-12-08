@@ -80,7 +80,8 @@ Android app's `../res` directory, so both apps share one set of media.
   still changes every day. With no prefix the passkey of the day is the plain
   date, which is what the Enigma Simulator offers.
 - A passkey the user types and sets is fixed: it is used every day until
-  changed, and "Use today's date" goes back to the passkey of the day. The
+  changed, and the button beside the prefix ("Use prefix", or "Use today's
+  date" when the prefix is empty) goes back to the passkey of the day. The
   prefix and a fixed passkey are kept in `localStorage`; other settings
   changes are not kept. While following the date, an app left open moves to
   the new day's setup when the next message starts (Clear, or a link
