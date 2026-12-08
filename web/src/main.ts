@@ -19,7 +19,7 @@
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { Enigma, ROTOR_NAMES, chFromI, defaultSettings, groupLetters } from './enigma';
-import { datePasskey, loadPasskey, loadPrefix, savePasskey, savePrefix, settingsFromPasskey, withPrefix } from './passkey';
+import { datePasskey, datedPasskey, loadPasskey, loadPrefix, savePasskey, savePrefix, settingsFromPasskey, withPrefix } from './passkey';
 import { MAX_LETTERS, messageFromHash, messageLink } from './link';
 import { EnigmaView } from './sim';
 import { Wheel } from './wheel';
@@ -42,17 +42,30 @@ const POSITIONS = ['Left', 'Middle', 'Right'];
 let ownPasskey = loadPasskey();
 /** Put before the date in the passkey of the day; '' for the date alone. */
 let prefix = loadPrefix();
-/**
- * The date the setup was last taken from, written like 2026-12-8. It is today
- * when the app opens, and moves on only when the user starts afresh (Clear,
- * or a button in Settings) or a message written on another date arrives:
- * never by itself, even if the app stays open past midnight.
- */
-let dailyDate = datePasskey();
-/** The passkey of that day. */
-let dailyKey = withPrefix(prefix, dailyDate);
 
-const settings = { ...defaultSettings(), ...settingsFromPasskey(ownPasskey ?? dailyKey) };
+/**
+ * The passkey the machine starts from, and goes back to on Clear: the user's
+ * own, or else the passkey of the day.
+ */
+function homeKey(): string {
+  return ownPasskey ?? withPrefix(prefix, datePasskey());
+}
+
+/**
+ * The passkey the setup was last taken from. It is the home passkey when the
+ * app opens, and changes only when the user starts afresh (Clear, or a button
+ * in Settings) or a message written on another date arrives, which sets the
+ * same passkey with that date in it. It never changes by itself, even if the
+ * app stays open past midnight.
+ */
+let machineKey = homeKey();
+
+/** The date in that passkey, written like 2026-12-8, if it ends in one. */
+function machineDate(): string | null {
+  return datedPasskey(machineKey)?.date ?? null;
+}
+
+const settings = { ...defaultSettings(), ...settingsFromPasskey(machineKey) };
 const machine = new Enigma(settings);
 let settingsError: string | null = null;
 
@@ -143,11 +156,17 @@ function undo(): void {
 /** Wipe the paper and return the rotors to the Start position. */
 function clear(): void {
   sim.dropKey();
-  const moved = followDate(); // The next message starts on today's setup
+  const moved = goHome(); // The next message starts on the user's own setup
   tape.clear(settings.position);
   play('rotor');
-  if (moved) showToast(`The machine is now set for today, ${dailyDate}.`, 'bottom');
-  else announce(`Message cleared. Rotors at ${spell(machine.position)}.`);
+  if (moved) {
+    showToast(
+      ownPasskey === null
+        ? `The machine is now set for today, ${machineDate()}.`
+        : `The machine is back on your passkey, ${machineKey}.`,
+      'bottom',
+    );
+  } else announce(`Message cleared. Rotors at ${spell(machine.position)}.`);
   renderPaper();
   sim.machineChanged();
 }
@@ -370,7 +389,7 @@ function stopReceiving(hint = false): void {
   tools.hidden = false;
   // At the bottom, to leave the message itself in view.
   if (hint) {
-    const dated = ownPasskey === null && dailyDate !== datePasskey() ? `, on the setup for ${dailyDate}` : '';
+    const dated = machineKey !== homeKey() && machineDate() ? `, on the setup for ${machineDate()}` : '';
     showToast(`Message received${dated}. If it makes no sense, set the sender's passkey in Settings.`, 'bottom');
   }
 }
@@ -414,9 +433,9 @@ function reportCopy(button: HTMLElement, ok: boolean): void {
  */
 async function copy(button: HTMLElement, asLink: boolean): Promise<void> {
   if (!tape.length) return;
-  // A link says which day's passkey it was written on, when it was one.
+  // A link says which day's passkey it was written on, when the passkey has a date.
   const text = asLink
-    ? messageLink(location.href, tape.output, isDailySetup() ? dailyDate : null)
+    ? messageLink(location.href, tape.output, isKeySetup() ? machineDate() : null)
     : groupLetters(tape.output);
   try {
     await navigator.clipboard.writeText(text);
@@ -519,7 +538,7 @@ const passkeyError = byId('passkey-error');
 const passkeyStatus = byId('passkey-status');
 const prefixInput = byId<HTMLInputElement>('prefix');
 const prefixButton = byId<HTMLButtonElement>('passkey-today');
-passkeyInput.value = ownPasskey ?? dailyKey;
+passkeyInput.value = machineKey;
 prefixInput.value = prefix;
 
 function showPasskeyError(message: string): void {
@@ -529,11 +548,14 @@ function showPasskeyError(message: string): void {
 }
 
 function showPasskeyStatus(): void {
+  const away = machineKey !== homeKey();
   passkeyStatus.textContent =
     ownPasskey !== null
-      ? 'This passkey is remembered on this device. It stays the same until you change it.'
-      : dailyDate !== datePasskey()
-        ? `Set for ${dailyDate}. Clear, on the Enigma tab, moves on to today's date.`
+      ? away
+        ? `Set for ${machineDate()}, the date of the last message. Clear, on the Enigma tab, goes back to your passkey.`
+        : 'This passkey is remembered on this device. It stays the same until you change it.'
+      : away
+        ? `Set for ${machineDate()}. Clear, on the Enigma tab, moves on to today's date.`
         : prefix
           ? "Following today's date with your prefix: the setup changes each day."
           : "Following today's date: the setup changes each day.";
@@ -563,18 +585,18 @@ function announcePasskey(): void {
  * machine is on, when that is another day's.
  */
 function choosePasskey(passkey: string | null): void {
-  if (passkey === null || passkey !== dailyKey) {
-    dailyDate = datePasskey();
-    dailyKey = withPrefix(prefix, dailyDate);
+  // Setting the passkey the machine is already on changes nothing about whose it is.
+  if (passkey === null || passkey !== machineKey) {
+    ownPasskey = passkey === withPrefix(prefix, datePasskey()) ? null : passkey;
+    savePasskey(ownPasskey);
+    machineKey = homeKey();
   }
-  ownPasskey = passkey === dailyKey ? null : passkey;
-  savePasskey(ownPasskey);
-  passkeyInput.value = ownPasskey ?? dailyKey;
+  passkeyInput.value = machineKey;
   showPasskeyError('');
   showPasskeyStatus();
 
   play('rotor');
-  applyPasskey(ownPasskey ?? dailyKey);
+  applyPasskey(machineKey);
   announcePasskey();
 }
 
@@ -602,10 +624,10 @@ function useTodaysDate(): void {
   choosePasskey(null);
 }
 
-/** Whether the machine is set up from the passkey of the day, with nothing changed by hand. */
-function isDailySetup(): boolean {
-  if (ownPasskey !== null || settingsError) return false;
-  const key = settingsFromPasskey(dailyKey);
+/** Whether the machine is set up as its passkey sets it, with nothing changed by hand. */
+function isKeySetup(): boolean {
+  if (settingsError) return false;
+  const key = settingsFromPasskey(machineKey);
   const pairs = (plugs: string) =>
     (plugs.toUpperCase().replace(/[^A-Z]/g, '').match(/../g) ?? [])
       .map((pair) => [...pair].sort().join(''))
@@ -619,31 +641,35 @@ function isDailySetup(): boolean {
   );
 }
 
-/**
- * While following the date, set the machine up for a date. Returns whether
- * the setup changed.
- */
-function setDate(date: string): boolean {
-  if (ownPasskey !== null) return false;
-  const key = withPrefix(prefix, date);
-  if (key === dailyKey && isDailySetup()) return false;
-  if (passkeyInput.value.trim() === dailyKey) passkeyInput.value = key;
-  dailyDate = date;
-  dailyKey = key;
+/** Set the machine up from a passkey, if it isn't already. Returns whether the setup changed. */
+function setKey(key: string): boolean {
+  if (key === machineKey && isKeySetup()) return false;
+  if (passkeyInput.value.trim() === machineKey) passkeyInput.value = key;
+  machineKey = key;
   applyPasskey(key);
   showPasskeyStatus();
   return true;
 }
 
 /**
- * While following the date, move on to today's setup if the machine is on
- * another day's: the app has been open past midnight, or the last message
- * came from another date. Called only when the user starts afresh, so the
- * setup never changes by itself. Returns whether it changed.
+ * Set the machine up for a date: the user's passkey with that date in place
+ * of its own. A passkey with no date in it is left as it is. Returns whether
+ * the setup changed.
  */
-function followDate(): boolean {
-  const today = datePasskey();
-  return today !== dailyDate && setDate(today);
+function setDate(date: string): boolean {
+  const home = datedPasskey(homeKey());
+  return home !== null && setKey(withPrefix(home.prefix, date));
+}
+
+/**
+ * Go back to the home passkey if the machine is on another: the last message
+ * came from another date, or the app has been open past midnight. Called only
+ * when the user starts afresh, so the setup never changes by itself. Returns
+ * whether it changed.
+ */
+function goHome(): boolean {
+  const home = homeKey();
+  return home !== machineKey && setKey(home);
 }
 
 function onEnter(input: HTMLInputElement, action: () => void): void {

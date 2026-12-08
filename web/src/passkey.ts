@@ -10,6 +10,7 @@
 */
 
 import { ROTOR_NAMES, type Settings, chFromI } from './enigma';
+import { linkDate } from './link';
 import { Random } from './random';
 import { load, save } from './store';
 
@@ -46,6 +47,22 @@ export function dailyPasskey(prefix: string, date = new Date()): string {
 export function withPrefix(prefix: string, date: string): string {
   prefix = prefix.trim();
   return prefix ? `${prefix}-${date}` : date;
+}
+
+/**
+ * The parts of a passkey that ends in a date, whether it is the passkey of
+ * the day or one the user typed ("2026-12-8", "kitten-2026-12-8"); null for
+ * any other. The date has to be written as the passkey of the day writes it
+ * (no leading zeros), so that putting the parts back together, or another
+ * date in its place, gives a passkey of exactly the same form.
+ */
+export function datedPasskey(passkey: string): { prefix: string; date: string } | null {
+  const parts = /^(?:(.*)-)?(\d{4}-\d{1,2}-\d{1,2})$/s.exec(passkey);
+  if (!parts) return null;
+  const prefix = parts[1] ?? '';
+  const date = parts[2];
+  if (linkDate(date) !== date || withPrefix(prefix, date) !== passkey) return null;
+  return { prefix, date };
 }
 
 // --- What is remembered on this device ---

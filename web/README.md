@@ -81,12 +81,14 @@ Android app's `../res` directory, so both apps share one set of media.
   It decodes by itself if the receiver's machine is set up like the sender's;
   otherwise the receiver chooses the sender's settings, and the paper is
   re-run through them to show the original text.
-- A link written on the passkey of the day also carries that date
-  (`#m=DLTBB&d=2026-12-8`), and the receiving machine is set for it (with the
-  receiver's own prefix), so the message decodes however much later it is
-  opened. The prefix is never in a link; nor is a date when the sender uses a
-  fixed passkey or has changed the setup by hand, and the receiver's machine
-  is then left alone.
+- A link written on a passkey that ends in a date also carries that date
+  (`#m=DLTBB&d=2026-12-8`), whether it is the passkey of the day or one the
+  sender typed (`2026-12-8`, `kitten-2026-12-8`). The receiving machine is
+  set for that date, keeping whatever comes before the date in the
+  receiver's own passkey, so the message decodes however much later it is
+  opened. Only the date goes in the link, never the rest of the passkey. A
+  link has no date when the passkey has none in it (`kitten`) or the sender
+  has changed the setup by hand; the receiver's machine is then left alone.
 - The app does not start at I-II-III MCK but from a passkey. By default that
   is the passkey of the day: today's date (`2026-12-8`), so every copy of the
   app has the same setup on the same date and links decode by themselves.
