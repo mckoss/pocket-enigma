@@ -3,8 +3,9 @@
   windows, a working keyboard and lamp board.
 
   Ported from EnigmaView.java. All geometry is in the 1024 x 1200 coordinate
-  system of the original artwork (res/values/dimens.xml). The photo is scaled
-  to the canvas without distortion; see GUTTERS for how it fills a tall screen.
+  system of the original artwork (res/values/dimens.xml). The page's styles
+  give the canvas the artwork's proportions, so the photo is never distorted;
+  only the closed lid, being plain wood, is stretched over whatever it covers.
 */
 
 import { chFromI, type Enigma } from './enigma';
@@ -19,7 +20,6 @@ export const SIM_WIDTH = 1024;
 export const SIM_HEIGHT = 1200;
 
 const STARTUP_MESSAGE = 'Press on cover to open.';
-const SIM_HINT = 'Press and hold a key to light up the code letter.';
 
 /** A lit lamp stays on at least this long, however brief the key press. */
 const MIN_LIGHT_MS = 1000;
@@ -134,31 +134,6 @@ const ROTOR_FONT_SIZE = 48;
 /** Spacing of the letters on the wheel: enough that only one shows at rest. */
 const ROTOR_LETTER_PITCH = 60;
 
-/*
- * Phone screens are much taller than the machine photo. The photo is never
- * stretched: instead it is cut along the dark gutter between the lamp board
- * and the keyboard, and the gutter alone is lengthened so that the keyboard
- * sits at the bottom of the screen and everything else at the top.
- *
- * Each photo (563 pixels high) is cut at a row in the darkest, plainest part
- * of its gutter. The gutter is filled by repeating the average of the rows
- * `from`..`to` around the cut, which are all equally plain.
- */
-const PHOTO_HEIGHT = 563;
-interface Gutter {
-  cut: number;
-  from: number;
-  to: number;
-}
-const GUTTERS: Record<'enigma' | 'coverOpen', Gutter> = {
-  enigma: { cut: 360, from: 357, to: 363 },
-  coverOpen: { cut: 355, from: 355, to: 355 },
-};
-/** Top of the gutter on the simulator, in artwork coordinates. */
-const GUTTER_Y = (GUTTERS.enigma.cut * SIM_HEIGHT) / PHOTO_HEIGHT;
-/** Don't bother with a gutter shorter than this (rounding on wide screens). */
-const MIN_GUTTER = 8;
-
 function loadImage(url: string): HTMLImageElement {
   const img = new Image();
   img.src = url;
@@ -168,6 +143,10 @@ function loadImage(url: string): HTMLImageElement {
 export interface SimCallbacks {
   /** The user set the rotors by hand (as opposed to stepping by typing). */
   onRotorsSet(position: number[]): void;
+  /** Press a key on the machine: returns the letter that lights. */
+  type(ch: string): string;
+  /** The lid has been opened. */
+  onLidOpened(): void;
   toast(message: string): void;
   announce(message: string): void;
 }
@@ -197,11 +176,6 @@ export class EnigmaView {
   private dySpin = 0;
   private diSpinLast = 0;
 
-  /** Extra height added to the gutter, in artwork units. */
-  private gutter = 0;
-  /** The strip repeated down each photo's gutter. */
-  private readonly gutterStrips = new Map<HTMLImageElement, HTMLCanvasElement>();
-
   private frame = 0;
 
   constructor(
@@ -213,7 +187,7 @@ export class EnigmaView {
 
     for (const img of Object.values(this.images)) img.addEventListener('load', () => this.redraw());
 
-    new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
+    new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
 
     canvas.addEventListener('pointerdown', (e) => this.onPointerDown(e));
@@ -236,29 +210,12 @@ export class EnigmaView {
 
   // --- Layout and drawing ---
 
-  /**
-   * Fit the canvas into its container. The machine is drawn as large as its
-   * proportions allow. Where that leaves height to spare (a phone held
-   * upright) the canvas takes it all, and the spare goes to the gutter.
-   */
+  /** Match the canvas's pixels to the size the page has laid it out at. */
   private resize(): void {
-    const parent = this.canvas.parentElement!;
-    const available = { width: parent.clientWidth, height: parent.clientHeight };
-    if (!(available.width > 0 && available.height > 0)) return; // Hidden tab
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    if (!(width > 0 && height > 0)) return; // Hidden tab
 
-    const aspect = SIM_WIDTH / SIM_HEIGHT;
-    const width = Math.floor(Math.min(available.width, available.height * aspect));
-    const scale = width / SIM_WIDTH;
-    let height = available.height;
-    this.gutter = height / scale - SIM_HEIGHT;
-    if (this.gutter < MIN_GUTTER) {
-      this.gutter = 0;
-      height = Math.floor(width / aspect);
-    }
     const dpr = window.devicePixelRatio || 1;
-
-    this.canvas.style.width = `${width}px`;
-    this.canvas.style.height = `${height}px`;
     this.canvas.width = Math.round(width * dpr);
     this.canvas.height = Math.round(height * dpr);
     this.draw();
@@ -283,93 +240,14 @@ export class EnigmaView {
       return;
     }
 
-    if (this.lidClosed) {
-      // The lid is plain wood, so it simply stretches to cover everything.
-      ctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
-      return;
-    }
+    // The lid is plain wood, so it simply stretches to cover everything.
+    // The machine photos are drawn on a canvas of their own proportions.
+    ctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    if (this.lidClosed || this.coverOpen) return;
 
-    this.drawMachine(photo, this.coverOpen ? GUTTERS.coverOpen : GUTTERS.enigma);
-    if (this.coverOpen) return;
-
-    // Everything drawn over the photo is above the gutter, so it needs only
-    // the photo's (uniform) scale.
-    const scale = canvas.width / SIM_WIDTH;
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.setTransform(canvas.width / SIM_WIDTH, 0, 0, canvas.height / SIM_HEIGHT, 0, 0);
     this.drawRotors();
     if (this.chLight) this.drawLight(this.chLight);
-  }
-
-  /**
-   * Draw a machine photo in three pieces: above the gutter, the lengthened
-   * gutter, and below it. Works in whole device pixels so no seams show.
-   */
-  private drawMachine(photo: HTMLImageElement, gutter: Gutter): void {
-    const { ctx, canvas } = this;
-    const { naturalWidth: photoWidth, naturalHeight: photoHeight } = photo;
-    const row = gutter.cut;
-
-    const gutterPx = Math.round((this.gutter * canvas.width) / SIM_WIDTH);
-    const photoPx = canvas.height - gutterPx;
-    const topPx = Math.round((photoPx * row) / photoHeight);
-
-    ctx.drawImage(photo, 0, 0, photoWidth, row, 0, 0, canvas.width, topPx);
-    if (gutterPx > 0) ctx.drawImage(this.gutterStrip(photo, gutter), 0, topPx, canvas.width, gutterPx);
-    ctx.drawImage(photo, 0, row, photoWidth, photoHeight - row, 0, topPx + gutterPx, canvas.width, photoPx - topPx);
-  }
-
-  /**
-   * The one-pixel-high strip that is repeated down a photo's gutter: the
-   * average of its plain rows, smoothed along its length so that the grain of
-   * the photo doesn't turn into stripes. The smoothing only mixes pixels of
-   * similar colour, which keeps the edge of the wooden case sharp.
-   */
-  private gutterStrip(photo: HTMLImageElement, gutter: Gutter): HTMLCanvasElement {
-    let strip = this.gutterStrips.get(photo);
-    if (strip) return strip;
-
-    const width = photo.naturalWidth;
-    const rows = gutter.to - gutter.from + 1;
-    strip = document.createElement('canvas');
-    strip.width = width;
-    strip.height = rows;
-    const ctx = strip.getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(photo, 0, gutter.from, width, rows, 0, 0, width, rows);
-    const source = ctx.getImageData(0, 0, width, rows).data;
-
-    // Average the rows.
-    const mean = new Float32Array(width * 3);
-    for (let x = 0; x < width; x++)
-      for (let c = 0; c < 3; c++) {
-        let sum = 0;
-        for (let y = 0; y < rows; y++) sum += source[(y * width + x) * 4 + c];
-        mean[x * 3 + c] = sum / rows;
-      }
-
-    // Smooth along the strip.
-    const RADIUS = 12;
-    const SIMILAR = 48;
-    const out = ctx.createImageData(width, 1);
-    for (let x = 0; x < width; x++) {
-      const sum = [0, 0, 0];
-      let n = 0;
-      for (let i = Math.max(0, x - RADIUS); i <= Math.min(width - 1, x + RADIUS); i++) {
-        const distance =
-          Math.abs(mean[i * 3] - mean[x * 3]) +
-          Math.abs(mean[i * 3 + 1] - mean[x * 3 + 1]) +
-          Math.abs(mean[i * 3 + 2] - mean[x * 3 + 2]);
-        if (distance > SIMILAR) continue;
-        for (let c = 0; c < 3; c++) sum[c] += mean[i * 3 + c];
-        n++;
-      }
-      for (let c = 0; c < 3; c++) out.data[x * 4 + c] = sum[c] / n;
-      out.data[x * 4 + 3] = 255;
-    }
-
-    strip.height = 1; // Also clears it
-    ctx.putImageData(out, 0, 0);
-    this.gutterStrips.set(photo, strip);
-    return strip;
   }
 
   private drawRotors(): void {
@@ -456,7 +334,7 @@ export class EnigmaView {
 
     this.keySource = source;
     this.msDown = performance.now();
-    this.chLight = this.machine.encodeChar(ch);
+    this.chLight = this.callbacks.type(ch);
 
     play('keyDown');
     this.callbacks.announce(`${ch} lights ${this.chLight}`);
@@ -486,21 +364,13 @@ export class EnigmaView {
 
   // --- Pointer input ---
 
-  /**
-   * Where on the artwork a pointer is. Below the gutter the photo sits lower
-   * by the gutter's extra height; a point within that extra height is on no
-   * part of the artwork (`inGutter`). `yRaw` ignores the gutter, for
-   * measuring how far a drag has moved.
-   */
-  private pointFromEvent(e: PointerEvent): Point & { yRaw: number; inGutter: boolean } {
+  /** Where on the artwork a pointer is. */
+  private pointFromEvent(e: PointerEvent): Point {
     const rc = this.canvas.getBoundingClientRect();
-    const unit = SIM_WIDTH / rc.width;
-    const x = (e.clientX - rc.left) * unit;
-    const yRaw = (e.clientY - rc.top) * unit;
-
-    if (yRaw <= GUTTER_Y) return { x, y: yRaw, yRaw, inGutter: false };
-    if (yRaw < GUTTER_Y + this.gutter) return { x, y: GUTTER_Y, yRaw, inGutter: true };
-    return { x, y: yRaw - this.gutter, yRaw, inGutter: false };
+    return {
+      x: ((e.clientX - rc.left) * SIM_WIDTH) / rc.width,
+      y: ((e.clientY - rc.top) * SIM_HEIGHT) / rc.height,
+    };
   }
 
   private onPointerDown(e: PointerEvent): void {
@@ -513,7 +383,6 @@ export class EnigmaView {
     }
 
     const pt = this.pointFromEvent(e);
-    if (pt.inGutter) return;
 
     // Take the cover off, if the user presses one of its screws
     if (rcScrews.some((rc) => rc.contains(pt))) {
@@ -541,7 +410,7 @@ export class EnigmaView {
       this.canvas.setPointerCapture(e.pointerId);
       this.iSpinning = iRotor;
       this.spinPointer = e.pointerId;
-      this.yDown = pt.yRaw;
+      this.yDown = pt.y;
       this.dySpin = 0;
       this.diSpinLast = 0;
     }
@@ -550,7 +419,7 @@ export class EnigmaView {
   private onPointerMove(e: PointerEvent): void {
     if (this.iSpinning < 0 || e.pointerId !== this.spinPointer) return;
 
-    this.dySpin = this.pointFromEvent(e).yRaw - this.yDown;
+    this.dySpin = this.pointFromEvent(e).y - this.yDown;
     this.redraw();
 
     const diSpin = this.diRotorSpin(this.dySpin);
@@ -586,11 +455,16 @@ export class EnigmaView {
   open(): void {
     if (this.lidClosed) {
       this.lidClosed = false;
-      this.callbacks.toast(SIM_HINT);
+      this.callbacks.onLidOpened();
     }
     this.coverOpen = false;
     this.updateLabel();
     this.redraw();
+  }
+
+  /** Let go of a key at once, lamp and all, without its minimum time. */
+  dropKey(): void {
+    if (this.keySource !== null) this.doKeyUp();
   }
 
   /** Let go of whatever key is held (e.g. when the window loses focus). */

@@ -22,10 +22,6 @@
           <span class="tab-icon" aria-hidden="true"></span>
           <span>Enigma</span>
         </button>
-        <button type="button" role="tab" id="tab-message" data-panel="panel-message" aria-selected="false">
-          <span class="tab-icon" aria-hidden="true"></span>
-          <span>Message</span>
-        </button>
         <button type="button" role="tab" id="tab-settings" data-panel="panel-settings" aria-selected="false">
           <span class="tab-icon" aria-hidden="true"></span>
           <span>Settings</span>
@@ -38,40 +34,42 @@
     </header>
 
     <main>
-      <!-- Enigma: the simulator -->
-      <section id="panel-sim" class="panel" role="tabpanel" aria-labelledby="tab-sim" tabindex="0">
+      <!-- Enigma: the simulator, with a paper record of the message above it -->
+      <section id="panel-sim" class="panel" role="tabpanel" aria-labelledby="tab-sim">
         <div class="sim-frame">
-          <div class="sim-stage">
+          <div id="sim-case" class="sim-case lid-closed">
+            <div class="desk">
+              <div class="paper">
+                <h2 id="paper-title" class="visually-hidden">Message</h2>
+                <p class="paper-head" aria-hidden="true">
+                  <span>Start <b id="paper-start"></b></span>
+                  <span id="paper-count"></span>
+                </p>
+                <div id="paper-scroll" class="paper-scroll" role="group" aria-labelledby="paper-title" tabindex="0">
+                  <p id="paper-hint" class="paper-hint">
+                    Press and hold a key to light up its code letter. Each letter you type is recorded here in
+                    black, with the letter that lights beneath it in red.
+                  </p>
+                  <div id="groups" class="groups" aria-hidden="true"></div>
+                  <p id="paper-text" class="visually-hidden"></p>
+                </div>
+              </div>
+
+              <div class="paper-tools" role="group" aria-label="Message tools">
+                <button type="button" id="undo" class="button" disabled>Undo</button>
+                <button type="button" id="clear" class="button" disabled>Clear</button>
+                <span class="spacer"></span>
+                <button type="button" id="paste" class="button">Paste</button>
+                <span class="copy">
+                  <button type="button" id="copy" class="button copy-button" command="--copy" commandfor="groups" disabled>
+                    Copy
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+              </div>
+            </div>
+
             <canvas id="sim" role="img" aria-label="Enigma machine"></canvas>
-          </div>
-        </div>
-      </section>
-
-      <!-- Message: encode a whole message at once -->
-      <section id="panel-message" class="panel" role="tabpanel" aria-labelledby="tab-message" hidden>
-        <div class="page">
-          <label class="label" for="input">Input</label>
-          <input
-            id="input"
-            class="text-field upper"
-            type="text"
-            placeholder="Input message"
-            autocapitalize="characters"
-            autocomplete="off"
-            autocorrect="off"
-            spellcheck="false"
-            enterkeyhint="done"
-          />
-
-          <p class="label" id="output-label">Output</p>
-          <p id="output" class="output" aria-labelledby="output-label"></p>
-
-          <div class="toolbar">
-            <button type="button" id="group-text" class="button toggle" aria-pressed="true">Group Letters</button>
-            <span class="copy">
-              <button type="button" class="button copy-button" command="--copy" commandfor="output">Copy</button>
-              <span class="tip" role="status"></span>
-            </span>
           </div>
         </div>
       </section>
@@ -141,9 +139,20 @@
 
           <h2>Messages</h2>
           <p>
-            The Message tab enciphers a whole message at once, starting from the Start position in Settings. To
-            decode, enter the coded text with the same settings. <em>Group Letters</em> writes the result in
-            blocks of five, the way operators sent it in Morse.
+            The paper beside the machine records your message as you type: each letter in black, and the letter it
+            lit beneath it in red, in the blocks of five that operators sent in Morse.
+          </p>
+          <ul>
+            <li><strong>Undo</strong> takes back the last letter and turns the rotors back with it.</li>
+            <li>
+              <strong>Clear</strong> wipes the paper and returns the rotors to the Start position, ready for the
+              next message.
+            </li>
+            <li><strong>Copy</strong> copies the red letters. <strong>Paste</strong> types a whole text at once.</li>
+          </ul>
+          <p>
+            To decode a message, press Clear so the rotors are back where the sender started, then type or paste
+            the coded letters: the original text appears in red.
           </p>
 
           <h2>Settings</h2>
