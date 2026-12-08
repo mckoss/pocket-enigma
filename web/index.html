@@ -221,7 +221,7 @@
             <li><strong>Undo</strong> takes back the last letter and turns the rotors back with it.</li>
             <li>
               <strong>Clear</strong> wipes the paper and returns the rotors to the Start position, ready for the
-              next message.
+              next message. If the machine is on another day's setup, it moves on to today's.
             </li>
             <li>
               <strong>Paste</strong> types a whole text at once. Digits are spelled out, so <code>7</code> becomes
@@ -240,20 +240,27 @@
 
           <h2>Sending a message</h2>
           <p>
-            Type your message, press Copy link, and send the link. It carries only the coded letters, never the
-            settings. When it is opened, the message is typed out on the receiver's machine, two letters a
-            second, and the paper shows your original text in red if their machine is set up like yours.
+            Type your message, press Copy link, and send the link. It carries the coded letters and the date
+            they were written on, never the settings or your prefix. When it is opened, the message is typed out
+            on the receiver's machine, two letters a second, and the paper shows your original text in red if
+            their machine is set up like yours.
           </p>
           <p>
-            Out of the box it is: every copy of the app starts from the day's date, so a link opened on the date
-            it was written decodes by itself. Anyone can read such a message. To keep yours private, agree a
-            daily prefix with your correspondents and each enter it once in Settings: your links to each other
-            then decode by themselves, on the date they were written, and nobody else's machine can read them.
+            Out of the box it is: every copy of the app starts from the day's date, and a link sets the
+            receiving machine for the date it was written on, so it decodes by itself however much later it is
+            opened. Anyone can read such a message. To keep yours private, agree a daily prefix with your
+            correspondents and each enter it once in Settings: your links to each other then decode by
+            themselves, and nobody else's machine can read them.
           </p>
           <p>
-            If a message arrives as nonsense, it was written with another passkey or on another date. Set the
-            sender's passkey in Settings, for instance <code>kitten-2026-12-7</code> for yesterday's: the paper
-            is run through the new setup without being typed again. Then press Use prefix to go back.
+            After a message from another date, the machine stays on that day's setup until you press Clear,
+            which moves it on to today's for your reply. The setup never changes by itself, even past midnight.
+          </p>
+          <p>
+            A link carries no date if you use a passkey of your own, or have changed the rotors, rings or
+            plugboard by hand; the receiver's machine is then left as they set it. If a message arrives as
+            nonsense, it was written with another passkey: set the sender's in Settings, and the paper is run
+            through the new setup without being typed again.
           </p>
 
           <h2>Settings</h2>
@@ -272,7 +279,8 @@
             </li>
             <li>
               The app starts from the passkey each time it opens. Until you set one of your own, that is today's
-              date, written like <code>2026-12-8</code>, so the setup changes every day.
+              date, written like <code>2026-12-8</code>, so the setup changes every day: when the app opens, or
+              when you press Clear.
             </li>
             <li>
               <strong>Daily prefix</strong>: a secret word put before the date, as in

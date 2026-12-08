@@ -19,8 +19,8 @@
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { Enigma, ROTOR_NAMES, chFromI, defaultSettings, groupLetters } from './enigma';
-import { dailyPasskey, loadPasskey, loadPrefix, savePasskey, savePrefix, settingsFromPasskey } from './passkey';
-import { MAX_LETTERS, lettersFromHash, messageLink } from './link';
+import { datePasskey, loadPasskey, loadPrefix, savePasskey, savePrefix, settingsFromPasskey, withPrefix } from './passkey';
+import { MAX_LETTERS, messageFromHash, messageLink } from './link';
 import { EnigmaView } from './sim';
 import { play, setSoundEnabled, soundEnabled, unlock } from './sound';
 import { Tape, spellDigits } from './tape';
@@ -41,8 +41,15 @@ const POSITIONS = ['Left', 'Middle', 'Right'];
 let ownPasskey = loadPasskey();
 /** Put before the date in the passkey of the day; '' for the date alone. */
 let prefix = loadPrefix();
-/** The passkey of the day the setup was last taken from. */
-let dailyKey = dailyPasskey(prefix);
+/**
+ * The date the setup was last taken from, written like 2026-12-8. It is today
+ * when the app opens, and moves on only when the user starts afresh (Clear,
+ * or a button in Settings) or a message written on another date arrives:
+ * never by itself, even if the app stays open past midnight.
+ */
+let dailyDate = datePasskey();
+/** The passkey of that day. */
+let dailyKey = withPrefix(prefix, dailyDate);
 
 const settings = { ...defaultSettings(), ...settingsFromPasskey(ownPasskey ?? dailyKey) };
 const machine = new Enigma(settings);
@@ -135,10 +142,11 @@ function undo(): void {
 /** Wipe the paper and return the rotors to the Start position. */
 function clear(): void {
   sim.dropKey();
-  followDate(); // A new message starts on today's setup
+  const moved = followDate(); // The next message starts on today's setup
   tape.clear(settings.position);
   play('rotor');
-  announce(`Message cleared. Rotors at ${spell(machine.position)}.`);
+  if (moved) showToast(`The machine is now set for today, ${dailyDate}.`, 'bottom');
+  else announce(`Message cleared. Rotors at ${spell(machine.position)}.`);
   renderPaper();
   sim.machineChanged();
 }
@@ -155,7 +163,6 @@ function typeText(text: string): void {
     return;
   }
   sim.dropKey();
-  if (tape.length === 0) followDate();
   const count = tape.typeText(letters.slice(0, MAX_LETTERS));
   play('keyDown');
   if (letters.length > MAX_LETTERS) showToast(`Pasted the first ${MAX_LETTERS.toLocaleString()} letters.`);
@@ -183,7 +190,6 @@ byId('paste').addEventListener('click', () => void paste());
 
 const sim = new EnigmaView(byId<HTMLCanvasElement>('sim'), machine, {
   type(ch) {
-    if (tape.length === 0) followDate(); // A new message starts on today's setup
     const lit = tape.type(ch);
     renderPaper();
     return lit;
@@ -244,6 +250,8 @@ const receivingStatus = byId('receiving-status');
 /** Letters of the arriving message still to be typed. */
 let incoming = '';
 let incomingTotal = 0;
+/** The date the arriving message says it was written on, if it says. */
+let incomingDate: string | null = null;
 let receiving = false;
 let receiveTimer: number | undefined;
 
@@ -253,7 +261,7 @@ function showReceivingStatus(): void {
 
 /** Take a message from the page's address, if it has one, ready to type out. */
 function takeLink(): void {
-  const letters = lettersFromHash(location.hash);
+  const { letters, date } = messageFromHash(location.hash);
   if (!letters) return;
   // The message is taken once: a reload, or going back, doesn't replay it.
   history.replaceState(null, '', location.pathname + location.search);
@@ -261,6 +269,7 @@ function takeLink(): void {
   stopReceiving();
   incoming = letters;
   incomingTotal = letters.length;
+  incomingDate = date;
 
   if (!simIsShowing() && !settingsError) selectTab(byId<HTMLButtonElement>('tab-sim'));
   if (sim.isLidClosed) showToast('A message has arrived. Press on cover to open.');
@@ -270,7 +279,9 @@ function takeLink(): void {
 /** Start typing the arriving message on the machine, on a clean sheet. */
 function startReceiving(): void {
   sim.dropKey();
-  followDate();
+  // A dated message was written on the passkey of that day: set up for the
+  // same day, whatever today is. One with no date is left to the user.
+  if (incomingDate) setDate(incomingDate);
   tape.clear(settings.position);
   renderPaper(true);
   sim.machineChanged();
@@ -321,7 +332,10 @@ function stopReceiving(hint = false): void {
   receivingBar.hidden = true;
   tools.hidden = false;
   // At the bottom, to leave the message itself in view.
-  if (hint) showToast("Message received. If it makes no sense, set the sender's passkey in Settings.", 'bottom');
+  if (hint) {
+    const dated = ownPasskey === null && dailyDate !== datePasskey() ? `, on the setup for ${dailyDate}` : '';
+    showToast(`Message received${dated}. If it makes no sense, set the sender's passkey in Settings.`, 'bottom');
+  }
 }
 
 byId('skip').addEventListener('click', () => finishReceiving());
@@ -363,7 +377,10 @@ function reportCopy(button: HTMLElement, ok: boolean): void {
  */
 async function copy(button: HTMLElement, asLink: boolean): Promise<void> {
   if (!tape.length) return;
-  const text = asLink ? messageLink(location.href, tape.output) : groupLetters(tape.output);
+  // A link says which day's passkey it was written on, when it was one.
+  const text = asLink
+    ? messageLink(location.href, tape.output, isDailySetup() ? dailyDate : null)
+    : groupLetters(tape.output);
   try {
     await navigator.clipboard.writeText(text);
     reportCopy(button, true);
@@ -489,9 +506,11 @@ function showPasskeyStatus(): void {
   passkeyStatus.textContent =
     ownPasskey !== null
       ? 'This passkey is remembered on this device. It stays the same until you change it.'
-      : prefix
-        ? "Following today's date with your prefix: the setup changes each day."
-        : "Following today's date: the setup changes each day.";
+      : dailyDate !== datePasskey()
+        ? `Set for ${dailyDate}. Clear, on the Enigma tab, moves on to today's date.`
+        : prefix
+          ? "Following today's date with your prefix: the setup changes each day."
+          : "Following today's date: the setup changes each day.";
 }
 
 /** Set the controls, and so the machine, from a passkey. */
@@ -516,11 +535,15 @@ function announcePasskey(): void {
 }
 
 /**
- * Choose a fixed passkey, or null to follow the date. The passkey of the day
- * is not a fixed one, however it is arrived at.
+ * Choose a fixed passkey, or null to follow the date from today. The passkey
+ * of the day is not a fixed one, however it is arrived at; nor is the one the
+ * machine is on, when that is another day's.
  */
 function choosePasskey(passkey: string | null): void {
-  dailyKey = dailyPasskey(prefix);
+  if (passkey === null || passkey !== dailyKey) {
+    dailyDate = datePasskey();
+    dailyKey = withPrefix(prefix, dailyDate);
+  }
   ownPasskey = passkey === dailyKey ? null : passkey;
   savePasskey(ownPasskey);
   passkeyInput.value = ownPasskey ?? dailyKey;
@@ -556,19 +579,48 @@ function useTodaysDate(): void {
   choosePasskey(null);
 }
 
+/** Whether the machine is set up from the passkey of the day, with nothing changed by hand. */
+function isDailySetup(): boolean {
+  if (ownPasskey !== null || settingsError) return false;
+  const key = settingsFromPasskey(dailyKey);
+  const pairs = (plugs: string) =>
+    (plugs.toUpperCase().replace(/[^A-Z]/g, '').match(/../g) ?? [])
+      .map((pair) => [...pair].sort().join(''))
+      .sort()
+      .join(' ');
+  return (
+    String(settings.rotors) === String(key.rotors) &&
+    String(tape.start.map(chFromI)) === String(key.position) &&
+    String(settings.rings) === String(key.rings) &&
+    pairs(settings.plugs) === pairs(key.plugs)
+  );
+}
+
 /**
- * While following the date, move on to today's setup if the date has changed
- * since the last one was taken (the app can stay open for days). Called only
- * when a message is about to start (its first letter, a paste onto an empty
- * sheet, Clear, or a link arriving), so nothing on the paper changes under
- * the reader.
+ * While following the date, set the machine up for a date. Returns whether
+ * the setup changed.
  */
-function followDate(): void {
-  const today = dailyPasskey(prefix);
-  if (ownPasskey !== null || today === dailyKey) return;
-  if (passkeyInput.value.trim() === dailyKey) passkeyInput.value = today;
-  dailyKey = today;
-  applyPasskey(today);
+function setDate(date: string): boolean {
+  if (ownPasskey !== null) return false;
+  const key = withPrefix(prefix, date);
+  if (key === dailyKey && isDailySetup()) return false;
+  if (passkeyInput.value.trim() === dailyKey) passkeyInput.value = key;
+  dailyDate = date;
+  dailyKey = key;
+  applyPasskey(key);
+  showPasskeyStatus();
+  return true;
+}
+
+/**
+ * While following the date, move on to today's setup if the machine is on
+ * another day's: the app has been open past midnight, or the last message
+ * came from another date. Called only when the user starts afresh, so the
+ * setup never changes by itself. Returns whether it changed.
+ */
+function followDate(): boolean {
+  const today = datePasskey();
+  return today !== dailyDate && setDate(today);
 }
 
 function onEnter(input: HTMLInputElement, action: () => void): void {
@@ -585,9 +637,6 @@ prefixInput.addEventListener('input', labelPrefixButton);
 onEnter(passkeyInput, setFromPasskey);
 onEnter(prefixInput, useTodaysDate);
 passkeyInput.addEventListener('input', () => showPasskeyError(''));
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && tape.length === 0 && !receiving) followDate();
-});
 showPasskeyStatus();
 labelPrefixButton();
 
@@ -614,6 +663,7 @@ function selectTab(selected: HTMLButtonElement): void {
     tab.toggleAttribute('focusgroupstart', isSelected);
     byId(tab.dataset.panel!).hidden = !isSelected;
   }
+  showPasskeyStatus(); // It says whether the setup is today's, and today moves on
   selected.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
