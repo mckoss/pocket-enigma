@@ -472,6 +472,7 @@ const passkeyInput = byId<HTMLInputElement>('passkey');
 const passkeyError = byId('passkey-error');
 const passkeyStatus = byId('passkey-status');
 const prefixInput = byId<HTMLInputElement>('prefix');
+const prefixButton = byId<HTMLButtonElement>('passkey-today');
 passkeyInput.value = ownPasskey ?? dailyKey;
 prefixInput.value = prefix;
 
@@ -538,11 +539,17 @@ function setFromPasskey(): void {
   choosePasskey(passkey);
 }
 
+/** The button beside the prefix says what pressing it will do. */
+function labelPrefixButton(): void {
+  prefixButton.textContent = prefixInput.value.trim() ? 'Use prefix' : "Use today's date";
+}
+
 /** Follow the date, with whatever prefix is in its field. */
 function useTodaysDate(): void {
   prefix = prefixInput.value.trim();
   prefixInput.value = prefix;
   savePrefix(prefix);
+  labelPrefixButton();
   choosePasskey(null);
 }
 
@@ -569,7 +576,8 @@ function onEnter(input: HTMLInputElement, action: () => void): void {
 }
 
 byId('passkey-set').addEventListener('click', setFromPasskey);
-byId('passkey-today').addEventListener('click', useTodaysDate);
+prefixButton.addEventListener('click', useTodaysDate);
+prefixInput.addEventListener('input', labelPrefixButton);
 onEnter(passkeyInput, setFromPasskey);
 onEnter(prefixInput, useTodaysDate);
 passkeyInput.addEventListener('input', () => showPasskeyError(''));
@@ -577,6 +585,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && tape.length === 0 && !receiving) followDate();
 });
 showPasskeyStatus();
+labelPrefixButton();
 
 // Sound effects on or off.
 const soundToggle = byId<HTMLInputElement>('sound');

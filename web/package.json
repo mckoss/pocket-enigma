@@ -1,6 +1,6 @@
 {
   "name": "pocket-enigma",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "private": true,
   "description": "Pocket Enigma Machine - an Enigma cipher machine simulator as an installable web app.",
   "type": "module",
