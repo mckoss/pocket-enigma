@@ -49,8 +49,9 @@ const machine = new Enigma(settings);
 let settingsError: string | null = null;
 
 // --- Sound: browsers need a user gesture before audio can play ---
+// A mouse press counts as it goes down; a touch only as the finger lifts.
 
-for (const type of ['pointerdown', 'keydown'] as const)
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const)
   document.addEventListener(type, unlock, { capture: true, passive: true });
 
 // --- Version ---
