@@ -6,6 +6,16 @@
 
 import { type Enigma, type Settings, iFromCh } from './enigma';
 
+const DIGITS = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
+
+/**
+ * Spell out each digit of a text in English ("42" becomes "FOURTWO"), as an
+ * operator had to: the Enigma's keyboard has letters only.
+ */
+export function spellDigits(text: string): string {
+  return text.replace(/[0-9]/g, (digit) => DIGITS[Number(digit)]);
+}
+
 export interface Entry {
   input: string;
   output: string;

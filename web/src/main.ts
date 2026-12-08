@@ -23,7 +23,7 @@ import { dailyPasskey, loadPasskey, loadPrefix, savePasskey, savePrefix, setting
 import { MAX_LETTERS, lettersFromHash, messageLink } from './link';
 import { EnigmaView } from './sim';
 import { play, unlock } from './sound';
-import { Tape } from './tape';
+import { Tape, spellDigits } from './tape';
 import { announce, hideToast, showToast } from './toast';
 
 registerSW({ immediate: true });
@@ -142,11 +142,15 @@ function clear(): void {
   sim.machineChanged();
 }
 
-/** Type a whole text through the machine at once. */
+/**
+ * Type a whole pasted text through the machine at once. The machine has no
+ * number keys, so digits are spelled out; everything else but letters is
+ * dropped.
+ */
 function typeText(text: string): void {
-  const letters = text.replace(/[^a-z]/gi, '');
+  const letters = spellDigits(text).replace(/[^a-z]/gi, '');
   if (!letters) {
-    showToast('There are no letters to paste.');
+    showToast('There are no letters or digits to paste.');
     return;
   }
   sim.dropKey();
