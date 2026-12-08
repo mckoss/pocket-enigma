@@ -67,6 +67,8 @@ Android app's `../res` directory, so both apps share one set of media.
 - Copy link copies a link to the app with the coded letters in its fragment
   (`#m=LETTERS`), but never the settings. Opening it types the message out on
   the receiver's machine at two letters a second (Skip finishes it at once).
+  If the installed app is already open the link goes to that window
+  (`launch_handler` in the manifest) rather than opening another.
   It decodes by itself if the receiver's machine is set up like the sender's;
   otherwise the receiver chooses the sender's settings, and the paper is
   re-run through them to show the original text.
