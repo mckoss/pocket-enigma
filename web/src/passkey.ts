@@ -31,3 +31,26 @@ export function settingsFromPasskey(passkey: string): PasskeySettings {
 export function datePasskey(date = new Date()): string {
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 }
+
+// --- A passkey of the user's own, remembered on this device ---
+
+const STORE_KEY = 'pocket-enigma.passkey';
+
+/** The user's own passkey, or null if the app is following the date. */
+export function loadPasskey(): string | null {
+  try {
+    return localStorage.getItem(STORE_KEY) || null;
+  } catch {
+    return null; // Storage is not available (some private modes)
+  }
+}
+
+/** Remember the user's own passkey; null goes back to following the date. */
+export function savePasskey(passkey: string | null): void {
+  try {
+    if (passkey === null) localStorage.removeItem(STORE_KEY);
+    else localStorage.setItem(STORE_KEY, passkey);
+  } catch {
+    // Not remembered: the passkey still applies until the app is closed.
+  }
+}

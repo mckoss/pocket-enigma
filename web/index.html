@@ -132,7 +132,8 @@
           <div class="field passkey">
             <label class="legend" for="passkey">Passkey</label>
             <p id="passkey-help" class="field-help">
-              A date, word or phrase that sets everything above. The same passkey gives the same setup in the
+              A date, word or phrase that sets everything above. The app starts from it each time it opens. The
+              same passkey gives the same setup in the
               <a href="https://mckoss.com/enigma-simulator-js/" target="_blank" rel="noopener">Enigma Simulator</a>.
             </p>
             <div class="passkey-row">
@@ -140,7 +141,7 @@
                 id="passkey"
                 class="text-field"
                 type="text"
-                aria-describedby="passkey-help passkey-error"
+                aria-describedby="passkey-help passkey-status passkey-error"
                 autocapitalize="off"
                 autocomplete="off"
                 autocorrect="off"
@@ -150,6 +151,10 @@
               <button type="button" id="passkey-set" class="button">Set from passkey</button>
             </div>
             <p id="passkey-error" class="field-error" hidden></p>
+            <div class="passkey-status">
+              <p id="passkey-status" class="field-help"></p>
+              <button type="button" id="passkey-today" class="button" hidden>Use today's date</button>
+            </div>
           </div>
         </div>
       </section>
@@ -205,14 +210,19 @@
 
           <h2>Sending a message</h2>
           <p>
-            Agree on the settings with your correspondent beforehand: a shared passkey is the easy way. Type your
-            message, press Copy link, and send them the link. It carries only the coded letters, never the
-            settings.
+            Type your message, press Copy link, and send the link. It carries only the coded letters, never the
+            settings. When it is opened, the message is typed out on the receiver's machine, two letters a
+            second, and the paper shows your original text in red if their machine is set up like yours.
           </p>
           <p>
-            When they open it, the message is typed out on their machine, two letters a second. Once they choose
-            the same settings, the paper shows your original text in red. The message can arrive first and the
-            settings be chosen afterwards.
+            Out of the box it is: every copy of the app starts from the day's date, so a link opened on the date
+            it was written decodes by itself. Anyone can read such a message. To keep yours private, agree a
+            passkey with your correspondent and each set it once in Settings; your links to each other then
+            decode on any day, and nobody else's machine can read them.
+          </p>
+          <p>
+            If a message arrives as nonsense, set the sender's passkey (or the date it was written) in Settings:
+            the paper is run through the new setup without being typed again.
           </p>
 
           <h2>Settings</h2>
@@ -228,6 +238,12 @@
               <strong>Passkey</strong>: sets all four from a date, word or phrase, so two people who agree on a
               passkey get the same setup. Capital letters matter. The same passkey gives the same setup in the
               <a href="https://mckoss.com/enigma-simulator-js/" target="_blank" rel="noopener">Enigma Simulator</a>.
+            </li>
+            <li>
+              The app starts from the passkey each time it opens. Until you set one of your own, that is today's
+              date, written like <code>2026-12-8</code>, so the setup changes every day. A passkey of your own is
+              remembered on this device until you change it; other changes to the settings last only until the
+              app is closed.
             </li>
           </ul>
 
