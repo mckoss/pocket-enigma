@@ -14,9 +14,11 @@ Live at <https://mckoss.com/pocket-enigma/>.
 
 ## Develop
 
-Needs Node 22 or later.
+Needs Node 26, the current LTS release. The version is pinned in `.nvmrc`,
+which `nvm use` and the deploy workflow both read.
 
     cd web
+    nvm use            # or install Node 26 another way
     npm install
     npm run dev        # dev server with hot reload
     npm test           # cipher tests (Vitest)
@@ -38,6 +40,9 @@ Android app's `../res` directory, so both apps share one set of media.
 
 ## Differences from the Android app
 
+- On a phone the machine fills the screen: it is drawn at full width and
+  stretched vertically (up to `MAX_STRETCH` in `src/sim.ts`) to use the height,
+  as the Android app does. On wider screens it keeps its proportions.
 - One machine setup is shared by all tabs. Turning a rotor on the simulator
   changes the Start position in Settings, and the simulator keeps its place
   when you switch tabs (it resets only when a setting changes).
