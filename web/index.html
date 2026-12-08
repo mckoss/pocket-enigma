@@ -55,17 +55,37 @@
                 </div>
               </div>
 
-              <div class="paper-tools" role="group" aria-label="Message tools">
+              <div id="tools" class="paper-tools" role="group" aria-label="Message tools">
                 <button type="button" id="undo" class="button" disabled>Undo</button>
                 <button type="button" id="clear" class="button" disabled>Clear</button>
-                <span class="spacer"></span>
                 <button type="button" id="paste" class="button">Paste</button>
+                <span class="spacer"></span>
                 <span class="copy">
                   <button type="button" id="copy" class="button copy-button" command="--copy" commandfor="groups" disabled>
-                    Copy
+                    Copy text
                   </button>
                   <span class="tip" role="status"></span>
                 </span>
+                <span class="copy">
+                  <button
+                    type="button"
+                    id="copy-link"
+                    class="button copy-button"
+                    command="--copy-link"
+                    commandfor="groups"
+                    disabled
+                  >
+                    Copy link
+                  </button>
+                  <span class="tip" role="status"></span>
+                </span>
+              </div>
+
+              <!-- Shown in place of the tools while a message from a link is being typed out. -->
+              <div id="receiving" class="paper-tools" role="group" aria-label="Incoming message" hidden>
+                <span id="receiving-status" class="receiving-status"></span>
+                <span class="spacer"></span>
+                <button type="button" id="skip" class="button">Skip</button>
               </div>
             </div>
 
@@ -171,11 +191,28 @@
               <strong>Clear</strong> wipes the paper and returns the rotors to the Start position, ready for the
               next message.
             </li>
-            <li><strong>Copy</strong> copies the red letters. <strong>Paste</strong> types a whole text at once.</li>
+            <li><strong>Paste</strong> types a whole text at once.</li>
+            <li><strong>Copy text</strong> copies the red letters.</li>
+            <li>
+              <strong>Copy link</strong> copies a link to this page with the red letters in it, to send to someone
+              else.
+            </li>
           </ul>
           <p>
             To decode a message, press Clear so the rotors are back where the sender started, then type or paste
             the coded letters: the original text appears in red.
+          </p>
+
+          <h2>Sending a message</h2>
+          <p>
+            Agree on the settings with your correspondent beforehand: a shared passkey is the easy way. Type your
+            message, press Copy link, and send them the link. It carries only the coded letters, never the
+            settings.
+          </p>
+          <p>
+            When they open it, the message is typed out on their machine, two letters a second. Once they choose
+            the same settings, the paper shows your original text in red. The message can arrive first and the
+            settings be chosen afterwards.
           </p>
 
           <h2>Settings</h2>

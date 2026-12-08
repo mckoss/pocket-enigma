@@ -178,6 +178,9 @@ export class EnigmaView {
 
   private frame = 0;
 
+  /** While set, the user can't press the machine's keys (a message is arriving). */
+  keysLocked = false;
+
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly machine: Enigma,
@@ -202,6 +205,10 @@ export class EnigmaView {
   /** Greet the user, as the Android app does on launch. */
   showStartupHint(): void {
     if (this.lidClosed) this.callbacks.toast(STARTUP_MESSAGE);
+  }
+
+  get isLidClosed(): boolean {
+    return this.lidClosed;
   }
 
   get isOpen(): boolean {
@@ -323,10 +330,12 @@ export class EnigmaView {
 
   /**
    * Press a key. `source` identifies what is holding it (a pointer or a
-   * physical key) so that only the matching release lets it go.
+   * physical key) so that only the matching release lets it go. Returns
+   * false if the key can't be pressed just now. `quiet` presses are not
+   * announced to screen readers.
    */
-  pressKey(ch: string, source: string): void {
-    if (!this.isOpen || this.iSpinning >= 0) return;
+  pressKey(ch: string, source: string, quiet = false): boolean {
+    if (!this.isOpen || this.iSpinning >= 0) return false;
 
     // Only one key can be down on an Enigma. A new key takes over from one
     // that is still held or still showing out its minimum time.
@@ -337,9 +346,10 @@ export class EnigmaView {
     this.chLight = this.callbacks.type(ch);
 
     play('keyDown');
-    this.callbacks.announce(`${ch} lights ${this.chLight}`);
+    if (!quiet) this.callbacks.announce(`${ch} lights ${this.chLight}`);
     this.updateLabel();
     this.redraw();
+    return true;
   }
 
   releaseKey(source: string): void {
@@ -396,6 +406,7 @@ export class EnigmaView {
     // Press a key if the user presses the keyboard
     const ch = keys.charFromPt(pt);
     if (ch) {
+      if (this.keysLocked) return;
       this.canvas.setPointerCapture(e.pointerId);
       this.pressKey(ch, `pointer:${e.pointerId}`);
       return;

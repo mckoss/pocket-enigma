@@ -9,7 +9,8 @@ Live at <https://mckoss.com/pocket-enigma/>.
   key (or type) to light its code letter, drag a rotor to turn it, and press a
   red-ringed cover screw to look inside. A sheet of paper beside it records
   the message: each letter typed in black, the letter it lit beneath in red,
-  in groups of five. Undo, Clear, Paste and Copy work on that record.
+  in groups of five. Undo, Clear, Paste and Copy text work on that record,
+  and Copy link makes a link that delivers the message to someone else.
 - **Settings**: rotors, start position, ring settings and plugboard, or a
   passkey that sets all four.
 - **Info**: background and instructions.
@@ -33,6 +34,7 @@ which `nvm use` and the deploy workflow both read.
     src/enigma.ts      the cipher (port of src/org/startpad/Enigma.java)
     src/sim.ts         the simulator canvas (port of EnigmaView.java)
     src/tape.ts        the record of the message typed, with undo
+    src/link.ts        links that carry a message
     src/passkey.ts     machine setup from a passkey
     src/random.ts, src/mersenne-twister.ts
                        the passkey's random numbers, copied unchanged from
@@ -60,6 +62,11 @@ Android app's `../res` directory, so both apps share one set of media.
   changes the Start position in Settings. Changing a setting runs the message
   on the paper through the newly set-up machine.
 - A physical keyboard works the simulator's keys; Backspace is Undo.
+- Copy link copies a link to the app with the coded letters in its fragment
+  (`#m=LETTERS`), but never the settings. Opening it types the message out on
+  the receiver's machine at two letters a second (Skip finishes it at once).
+  The receiver then chooses the sender's settings, and the paper is re-run
+  through them to show the original text.
 - Settings has a Passkey: a date, word or phrase that sets the rotors, start,
   rings and plugboard. It uses the same algorithm as the
   [Enigma Simulator](https://mckoss.com/enigma-simulator-js/), so the same

@@ -14,6 +14,7 @@ import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { Enigma, ROTOR_NAMES, chFromI, defaultSettings, groupLetters } from './enigma';
 import { datePasskey, settingsFromPasskey } from './passkey';
+import { MAX_LETTERS, lettersFromHash, messageLink } from './link';
 import { EnigmaView } from './sim';
 import { play, unlock } from './sound';
 import { Tape } from './tape';
@@ -48,8 +49,6 @@ byId('info-version').textContent = versionText;
 // --- Paper: the record of the message typed on the machine ---
 
 const GROUP = 5;
-/** The most letters a single paste may add. */
-const MAX_PASTE = 5000;
 
 const tape = new Tape(machine);
 
@@ -63,6 +62,7 @@ const paperCount = byId('paper-count');
 const undoButton = byId<HTMLButtonElement>('undo');
 const clearButton = byId<HTMLButtonElement>('clear');
 const copyButton = byId<HTMLButtonElement>('copy');
+const copyLinkButton = byId<HTMLButtonElement>('copy-link');
 
 /** How many letters the paper shows at the moment. */
 let rendered = 0;
@@ -101,14 +101,14 @@ function renderPaper(all = false): void {
   paperStart.textContent = tape.start.map(chFromI).join('');
   paperCount.textContent = empty ? '' : `${entries.length} ${entries.length === 1 ? 'letter' : 'letters'}`;
   paperText.textContent = empty ? '' : `Typed: ${groupLetters(tape.input)}. Lit: ${groupLetters(tape.output)}.`;
-  undoButton.disabled = clearButton.disabled = copyButton.disabled = empty;
+  undoButton.disabled = clearButton.disabled = copyButton.disabled = copyLinkButton.disabled = empty;
 
   paperScroll.scrollTop = paperScroll.scrollHeight;
 }
 
 /** Take back the last letter. */
 function undo(): void {
-  if (!sim.isOpen) return;
+  if (!sim.isOpen || receiving) return;
   sim.dropKey();
   const entry = tape.undo();
   if (!entry) return;
@@ -136,9 +136,9 @@ function typeText(text: string): void {
     return;
   }
   sim.dropKey();
-  const count = tape.typeText(letters.slice(0, MAX_PASTE));
+  const count = tape.typeText(letters.slice(0, MAX_LETTERS));
   play('keyDown');
-  if (letters.length > MAX_PASTE) showToast(`Pasted the first ${MAX_PASTE.toLocaleString()} letters.`);
+  if (letters.length > MAX_LETTERS) showToast(`Pasted the first ${MAX_LETTERS.toLocaleString()} letters.`);
   else announce(`Pasted ${count} ${count === 1 ? 'letter' : 'letters'}.`);
   renderPaper();
   sim.machineChanged();
@@ -175,6 +175,7 @@ const sim = new EnigmaView(byId<HTMLCanvasElement>('sim'), machine, {
   onLidOpened() {
     hideToast();
     simCase.classList.remove('lid-closed');
+    if (incoming) startReceiving();
   },
   toast: showToast,
   announce,
@@ -187,6 +188,7 @@ function simIsShowing(): boolean {
 // Typing on a physical keyboard works the machine's keys.
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || !simIsShowing()) return;
+  if (receiving && sim.isOpen) return; // Hands off while a message arrives
   if (e.key === 'Backspace') {
     e.preventDefault();
     undo();
@@ -204,12 +206,106 @@ window.addEventListener('blur', () => sim.releaseAllKeys());
 
 // So does pasting from one.
 document.addEventListener('paste', (e) => {
-  if (!simIsShowing() || !sim.isOpen) return;
+  if (!simIsShowing() || !sim.isOpen || receiving) return;
   e.preventDefault();
   typeText(e.clipboardData?.getData('text/plain') ?? '');
 });
 
-// Copy button. Declared in the markup with an invoker command
+// --- Receiving: a message that arrived in the link the app was opened with ---
+
+/** Two letters a second, like an operator keying in a signal. */
+const LETTER_MS = 500;
+
+const tools = byId('tools');
+const receivingBar = byId('receiving');
+const receivingStatus = byId('receiving-status');
+
+/** Letters of the arriving message still to be typed. */
+let incoming = '';
+let incomingTotal = 0;
+let receiving = false;
+let receiveTimer: number | undefined;
+
+function showReceivingStatus(): void {
+  receivingStatus.textContent = `Receiving ${incomingTotal - incoming.length} of ${incomingTotal}`;
+}
+
+/** Take a message from the page's address, if it has one, ready to type out. */
+function takeLink(): void {
+  const letters = lettersFromHash(location.hash);
+  if (!letters) return;
+  // The message is taken once: a reload, or going back, doesn't replay it.
+  history.replaceState(null, '', location.pathname + location.search);
+
+  stopReceiving();
+  incoming = letters;
+  incomingTotal = letters.length;
+
+  if (!simIsShowing() && !settingsError) selectTab(byId<HTMLButtonElement>('tab-sim'));
+  if (sim.isLidClosed) showToast('A message has arrived. Press on cover to open.');
+  else startReceiving();
+}
+
+/** Start typing the arriving message on the machine, on a clean sheet. */
+function startReceiving(): void {
+  sim.dropKey();
+  tape.clear(settings.position);
+  renderPaper(true);
+  sim.machineChanged();
+
+  receiving = true;
+  sim.keysLocked = true;
+  tools.hidden = true;
+  receivingBar.hidden = false;
+  showReceivingStatus();
+  announce(`Receiving a message of ${incomingTotal} letters.`);
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    finishReceiving();
+    return;
+  }
+  receiveTimer = window.setInterval(receiveLetter, LETTER_MS);
+}
+
+function receiveLetter(): void {
+  // If the machine is busy (a rotor being turned, the cover off) try again next time.
+  if (sim.pressKey(incoming.charAt(0), 'incoming', true)) {
+    sim.releaseKey('incoming');
+    incoming = incoming.slice(1);
+    showReceivingStatus();
+  }
+  if (!incoming) stopReceiving(true);
+}
+
+/** Type the rest of the arriving message at once. */
+function finishReceiving(hint = true): void {
+  if (!receiving) return;
+  sim.dropKey();
+  tape.typeText(incoming);
+  incoming = '';
+  renderPaper();
+  sim.machineChanged();
+  stopReceiving(hint);
+}
+
+function stopReceiving(hint = false): void {
+  window.clearInterval(receiveTimer);
+  receiveTimer = undefined;
+  incoming = '';
+  if (!receiving) return;
+
+  receiving = false;
+  sim.keysLocked = false;
+  receivingBar.hidden = true;
+  tools.hidden = false;
+  // At the bottom, to leave the message itself in view.
+  if (hint) showToast("Message received. Choose the sender's settings to decode it.", 'bottom');
+}
+
+byId('skip').addEventListener('click', () => finishReceiving());
+window.addEventListener('hashchange', takeLink);
+
+// Copy buttons. Declared in the markup with invoker commands
 // (command="--copy" commandfor="groups"); older browsers get a click handler.
 const copyTimers = new WeakMap<HTMLElement, number>();
 let lastCopyMessage = '';
@@ -239,10 +335,13 @@ function reportCopy(button: HTMLElement, ok: boolean): void {
   );
 }
 
-/** Copy the letters the machine lit (the red ones), in groups of five. */
-async function copy(button: HTMLElement): Promise<void> {
-  const text = groupLetters(tape.output);
-  if (!text) return;
+/**
+ * Copy the letters the machine lit (the red ones): as text in groups of
+ * five, or as a link that types them into the app of whoever opens it.
+ */
+async function copy(button: HTMLElement, asLink: boolean): Promise<void> {
+  if (!tape.length) return;
+  const text = asLink ? messageLink(location.href, tape.output) : groupLetters(tape.output);
   try {
     await navigator.clipboard.writeText(text);
     reportCopy(button, true);
@@ -257,15 +356,15 @@ if ('CommandEvent' in window) {
     'command',
     (event) => {
       const e = event as Event & { command: string; source: HTMLElement };
-      if (e.command === '--copy') void copy(e.source);
+      if (e.command === '--copy' || e.command === '--copy-link') void copy(e.source, e.command === '--copy-link');
     },
     true,
   );
 } else {
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented) return;
-    const button = (event.target as Element).closest<HTMLElement>('button[command="--copy"]');
-    if (button) void copy(button);
+    const button = (event.target as Element).closest<HTMLElement>('button[command^="--copy"]');
+    if (button) void copy(button, button.getAttribute('command') === '--copy-link');
   });
 }
 
@@ -413,6 +512,8 @@ function selectTab(selected: HTMLButtonElement): void {
 for (const tab of tabs) {
   tab.addEventListener('click', () => {
     hideToast();
+    // Leaving the machine while a message arrives: it is all there on return.
+    if (tab.id !== 'tab-sim') finishReceiving(false);
 
     // The machine can't be used with an illegal setup: send the user back to fix it.
     if (settingsError && tab.id === 'tab-sim') {
@@ -437,3 +538,4 @@ if (!Object.hasOwn(HTMLElement.prototype, 'focusGroup')) {
 
 renderPaper();
 sim.showStartupHint();
+takeLink();
