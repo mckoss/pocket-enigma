@@ -1,13 +1,13 @@
 /*
   main.ts - Pocket Enigma Machine.
 
-  A port of the Android app (EnigmaApp.java): four tabs - the simulator, a
-  whole-message encoder, the machine settings, and an info page.
+  A port of the Android app (EnigmaApp.java): the simulator, the machine
+  settings, and an info page. The Android app's separate Message tab is
+  replaced by a paper record of the message beside the machine.
 
   Unlike the Android app there is one source of truth for the machine setup
-  (`settings`), so the three working tabs always agree: turning a rotor on the
-  simulator changes the Start position in Settings, which is where the Message
-  tab starts encoding from.
+  (`settings`): turning a rotor on the simulator changes the Start position in
+  Settings, which is where Clear returns the rotors to.
 */
 
 import './style.css';
@@ -15,6 +15,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { Enigma, ROTOR_NAMES, chFromI, defaultSettings, groupLetters } from './enigma';
 import { EnigmaView } from './sim';
 import { play, unlock } from './sound';
+import { Tape } from './tape';
 import { announce, hideToast, showToast } from './toast';
 
 registerSW({ immediate: true });
@@ -43,22 +44,154 @@ const versionText = `v${__APP_VERSION__}`;
 byId('version').textContent = versionText;
 byId('info-version').textContent = versionText;
 
+// --- Paper: the record of the message typed on the machine ---
+
+const GROUP = 5;
+/** The most letters a single paste may add. */
+const MAX_PASTE = 5000;
+
+const tape = new Tape(machine);
+
+const simCase = byId('sim-case');
+const paperScroll = byId('paper-scroll');
+const paperGroups = byId('groups');
+const paperHint = byId('paper-hint');
+const paperText = byId('paper-text');
+const paperStart = byId('paper-start');
+const paperCount = byId('paper-count');
+const undoButton = byId<HTMLButtonElement>('undo');
+const clearButton = byId<HTMLButtonElement>('clear');
+const copyButton = byId<HTMLButtonElement>('copy');
+
+/** How many letters the paper shows at the moment. */
+let rendered = 0;
+
+function spell(position: readonly number[]): string {
+  return position.map(chFromI).join(' ');
+}
+
+/**
+ * Bring the paper up to date with the tape. Letters are written in groups of
+ * five, each letter typed above the letter it lit. Only the groups from the
+ * first change onwards are rewritten, unless `all` letters may have changed.
+ */
+function renderPaper(all = false): void {
+  const { entries } = tape;
+  const first = all ? 0 : Math.floor(Math.min(rendered, entries.length) / GROUP);
+
+  while (paperGroups.childElementCount > first) paperGroups.lastElementChild!.remove();
+  for (let i = first * GROUP; i < entries.length; i += GROUP) {
+    const letters = entries.slice(i, i + GROUP);
+    const group = document.createElement('span');
+    group.className = 'group';
+    const typed = document.createElement('span');
+    typed.className = 'in';
+    typed.textContent = letters.map((entry) => entry.input).join('');
+    const lit = document.createElement('span');
+    lit.className = 'out';
+    lit.textContent = letters.map((entry) => entry.output).join('');
+    group.append(typed, lit);
+    paperGroups.append(group);
+  }
+  rendered = entries.length;
+
+  const empty = entries.length === 0;
+  paperHint.hidden = !empty;
+  paperStart.textContent = tape.start.map(chFromI).join('');
+  paperCount.textContent = empty ? '' : `${entries.length} ${entries.length === 1 ? 'letter' : 'letters'}`;
+  paperText.textContent = empty ? '' : `Typed: ${groupLetters(tape.input)}. Lit: ${groupLetters(tape.output)}.`;
+  undoButton.disabled = clearButton.disabled = copyButton.disabled = empty;
+
+  paperScroll.scrollTop = paperScroll.scrollHeight;
+}
+
+/** Take back the last letter. */
+function undo(): void {
+  if (!sim.isOpen) return;
+  sim.dropKey();
+  const entry = tape.undo();
+  if (!entry) return;
+  play('rotor');
+  announce(`Removed ${entry.input}`);
+  renderPaper();
+  sim.machineChanged();
+}
+
+/** Wipe the paper and return the rotors to the Start position. */
+function clear(): void {
+  sim.dropKey();
+  tape.clear(settings.position);
+  play('rotor');
+  announce(`Message cleared. Rotors at ${spell(machine.position)}.`);
+  renderPaper();
+  sim.machineChanged();
+}
+
+/** Type a whole text through the machine at once. */
+function typeText(text: string): void {
+  const letters = text.replace(/[^a-z]/gi, '');
+  if (!letters) {
+    showToast('There are no letters to paste.');
+    return;
+  }
+  sim.dropKey();
+  const count = tape.typeText(letters.slice(0, MAX_PASTE));
+  play('keyDown');
+  if (letters.length > MAX_PASTE) showToast(`Pasted the first ${MAX_PASTE.toLocaleString()} letters.`);
+  else announce(`Pasted ${count} ${count === 1 ? 'letter' : 'letters'}.`);
+  renderPaper();
+  sim.machineChanged();
+}
+
+async function paste(): Promise<void> {
+  let text: string;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    showToast('The clipboard could not be read. Type the message instead.');
+    return;
+  }
+  typeText(text);
+}
+
+undoButton.addEventListener('click', undo);
+clearButton.addEventListener('click', clear);
+byId('paste').addEventListener('click', () => void paste());
+
 // --- Simulator ---
 
 const sim = new EnigmaView(byId<HTMLCanvasElement>('sim'), machine, {
+  type(ch) {
+    const lit = tape.type(ch);
+    renderPaper();
+    return lit;
+  },
   onRotorsSet(position) {
     settings.position = position.map(chFromI);
     startSelects.forEach((select, i) => (select.value = settings.position[i]));
-    updateEncoding();
+    renderPaper();
+  },
+  onLidOpened() {
+    hideToast();
+    simCase.classList.remove('lid-closed');
   },
   toast: showToast,
   announce,
 });
 
+function simIsShowing(): boolean {
+  return selectedTab().id === 'tab-sim';
+}
+
 // Typing on a physical keyboard works the machine's keys.
 document.addEventListener('keydown', (e) => {
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key)) return;
-  if (selectedTab().id !== 'tab-sim') return;
+  if (e.ctrlKey || e.metaKey || e.altKey || !simIsShowing()) return;
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+    undo();
+    return;
+  }
+  if (e.repeat || !/^[a-z]$/i.test(e.key)) return;
   if (!sim.isOpen) {
     sim.open();
     return;
@@ -68,37 +201,15 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keyup', (e) => sim.releaseKey(`key:${e.code}`));
 window.addEventListener('blur', () => sim.releaseAllKeys());
 
-// --- Message ---
-
-const input = byId<HTMLInputElement>('input');
-const output = byId('output');
-const groupToggle = byId<HTMLButtonElement>('group-text');
-let group = true;
-
-function updateEncoding(): void {
-  let code: string;
-  try {
-    code = new Enigma(settings).encode(input.value);
-  } catch {
-    output.textContent = '- error -';
-    return;
-  }
-  output.textContent = group ? groupLetters(code) : code;
-}
-
-input.addEventListener('input', () => {
-  updateEncoding();
-  play('keyDown');
-});
-
-groupToggle.addEventListener('click', () => {
-  group = !group;
-  groupToggle.setAttribute('aria-pressed', String(group));
-  updateEncoding();
+// So does pasting from one.
+document.addEventListener('paste', (e) => {
+  if (!simIsShowing() || !sim.isOpen) return;
+  e.preventDefault();
+  typeText(e.clipboardData?.getData('text/plain') ?? '');
 });
 
 // Copy button. Declared in the markup with an invoker command
-// (command="--copy" commandfor="output"); older browsers get a click handler.
+// (command="--copy" commandfor="groups"); older browsers get a click handler.
 const copyTimers = new WeakMap<HTMLElement, number>();
 let lastCopyMessage = '';
 
@@ -127,8 +238,9 @@ function reportCopy(button: HTMLElement, ok: boolean): void {
   );
 }
 
-async function copy(button: HTMLElement, target: HTMLElement): Promise<void> {
-  const text = target.innerText.trim();
+/** Copy the letters the machine lit (the red ones), in groups of five. */
+async function copy(button: HTMLElement): Promise<void> {
+  const text = groupLetters(tape.output);
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
@@ -144,7 +256,7 @@ if ('CommandEvent' in window) {
     'command',
     (event) => {
       const e = event as Event & { command: string; source: HTMLElement };
-      if (e.command === '--copy') void copy(e.source, e.target as HTMLElement);
+      if (e.command === '--copy') void copy(e.source);
     },
     true,
   );
@@ -152,8 +264,7 @@ if ('CommandEvent' in window) {
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented) return;
     const button = (event.target as Element).closest<HTMLElement>('button[command="--copy"]');
-    const target = button && document.getElementById(button.getAttribute('commandfor') ?? '');
-    if (button && target) void copy(button, target);
+    if (button) void copy(button);
   });
 }
 
@@ -184,15 +295,17 @@ function updateSettings(): void {
   settings.rings = ringSelects.map((select) => select.value);
   settings.plugs = plugboard.value;
 
+  // The message on the paper is run through the newly set-up machine.
   settingsError = null;
   try {
-    machine.init(settings);
+    tape.replay(settings);
   } catch (error) {
     settingsError = error instanceof Error ? error.message : String(error);
   }
 
   if (!settingsError) showPlugError();
-  updateEncoding();
+  sim.dropKey();
+  renderPaper(true);
   sim.machineChanged();
 }
 
@@ -256,7 +369,7 @@ for (const tab of tabs) {
     hideToast();
 
     // The machine can't be used with an illegal setup: send the user back to fix it.
-    if (settingsError && (tab.id === 'tab-sim' || tab.id === 'tab-message')) {
+    if (settingsError && tab.id === 'tab-sim') {
       const settingsTab = byId<HTMLButtonElement>('tab-settings');
       selectTab(settingsTab);
       settingsTab.focus();
@@ -276,5 +389,5 @@ if (!Object.hasOwn(HTMLElement.prototype, 'focusGroup')) {
 
 // --- Go ---
 
-updateEncoding();
+renderPaper();
 sim.showStartupHint();

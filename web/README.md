@@ -7,8 +7,9 @@ Live at <https://mckoss.com/pocket-enigma/>.
 
 - **Enigma**: the machine itself. Press the lid to open it, press and hold a
   key (or type) to light its code letter, drag a rotor to turn it, and press a
-  red-ringed cover screw to look inside.
-- **Message**: enciphers a whole message from the Start position.
+  red-ringed cover screw to look inside. A sheet of paper beside it records
+  the message: each letter typed in black, the letter it lit beneath in red,
+  in groups of five. Undo, Clear, Paste and Copy work on that record.
 - **Settings**: rotors, start position, ring settings and plugboard.
 - **Info**: background and instructions.
 
@@ -30,7 +31,8 @@ which `nvm use` and the deploy workflow both read.
 
     src/enigma.ts      the cipher (port of src/org/startpad/Enigma.java)
     src/sim.ts         the simulator canvas (port of EnigmaView.java)
-    src/main.ts        tabs, message encoder and settings (port of EnigmaApp.java)
+    src/tape.ts        the record of the message typed, with undo
+    src/main.ts        tabs, paper record and settings (port of EnigmaApp.java)
     src/sound.ts       sound effects
     src/toast.ts       hint messages
     public/            app icons (regenerate with scripts/make-icons.py)
@@ -40,16 +42,19 @@ Android app's `../res` directory, so both apps share one set of media.
 
 ## Differences from the Android app
 
-- The photo is never stretched. On a tall (phone) screen it is drawn at full
-  width and cut along the dark gutter between the lamp board and the
-  keyboard; only that gutter is lengthened, so the keyboard sits at the bottom
-  of the screen. The closed lid, being plain wood, stretches to cover it all.
+- The machine photo is never stretched. On a phone it sits at the bottom of
+  the screen at full width, and the room above it holds the paper record; on
+  a wide screen the paper goes beside it. The closed lid, being plain wood,
+  stretches to cover both.
+- There is no Message tab. The paper record does its job: Paste types a whole
+  text through the machine, Copy copies the result (browsers do not allow
+  copying on every keystroke, as the Android app did), Undo takes back a
+  letter and turns the rotors back, and Clear wipes the paper and returns the
+  rotors to the Start position.
 - One machine setup is shared by all tabs. Turning a rotor on the simulator
-  changes the Start position in Settings, and the simulator keeps its place
-  when you switch tabs (it resets only when a setting changes).
-- A physical keyboard works the simulator's keys.
-- The Message tab has a Copy button instead of copying to the clipboard on
-  every keystroke, which browsers do not allow.
+  changes the Start position in Settings. Changing a setting runs the message
+  on the paper through the newly set-up machine.
+- A physical keyboard works the simulator's keys; Backspace is Undo.
 - The Info tab is a built-in page, so it works offline, rather than Wikipedia
   in a web view.
 

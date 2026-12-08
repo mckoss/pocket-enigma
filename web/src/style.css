@@ -141,10 +141,6 @@ body {
   background-image: url('../../res/drawable-hdpi/tab_enigma.png');
 }
 
-#tab-message .tab-icon {
-  background-image: url('../../res/drawable-hdpi/tab_message.png');
-}
-
 #tab-settings .tab-icon {
   background-image: url('../../res/drawable-hdpi/tab_settings.png');
 }
@@ -260,23 +256,45 @@ main {
 }
 
 /*
+ * The machine keeps the proportions of its photo (1024 x 1200) and sits at
+ * the bottom of the screen, as wide as it can be. The room above it goes to
+ * the "desk": a sheet of paper recording the message, and its tools.
+ *
  * No bottom inset: the foot of the photo is plain wood, so it can run under
  * the phone's home indicator and leave more room for the machine.
  */
 .sim-frame {
+  container: sim / size;
+  display: grid;
+  place-items: end center;
   block-size: 100%;
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
-.sim-stage {
-  display: grid;
-  place-items: center;
-  block-size: 100%;
-  overflow: hidden;
+.sim-case {
+  /* The machine's width: all of it, unless that would squeeze out the desk. */
+  --machine: min(100cqw, (100cqh - max(9.5rem, 24cqh)) * 1024 / 1200);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: var(--machine);
+  block-size: 100cqh;
+}
+
+.desk {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
 }
 
 #sim {
+  flex: none;
   display: block;
+  inline-size: var(--machine);
+  block-size: calc(var(--machine) * 1200 / 1024);
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.6);
   cursor: pointer;
   touch-action: none;
@@ -286,9 +304,157 @@ main {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* On a wide screen the desk goes beside the machine instead of above it. */
+@container sim (aspect-ratio > 6 / 5) {
+  .sim-case {
+    --machine: min(100cqh * 1024 / 1200, 100cqw - 18rem);
+
+    flex-direction: row-reverse;
+    align-self: center;
+    inline-size: min(100cqw, var(--machine) + 30rem);
+    block-size: calc(var(--machine) * 1200 / 1024);
+  }
+}
+
+/* The closed lid covers the whole case, desk and all. */
+.lid-closed .desk {
+  visibility: hidden;
+}
+
+.lid-closed #sim {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* --- The paper record of the message --- */
+
+.paper {
+  --ink: #1f1a14;
+  --red-ink: #9c1a10;
+  --print: #5c4322;
+
+  container-type: inline-size;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  margin: 0.5rem 0.5rem 0;
+  border-radius: 2px;
+  /* Aged paper: foxing, a darker edge, and a little grain. */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .08 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 18% 12%, rgb(255 247 222 / 0.55), transparent 60%),
+    radial-gradient(ellipse at 88% 92%, rgb(128 84 32 / 0.2), transparent 55%),
+    linear-gradient(#ead9b2, #dfca9c);
+  box-shadow:
+    inset 0 0 2.25rem rgb(112 72 24 / 0.3),
+    0 0.2rem 0.9rem rgb(0 0 0 / 0.55);
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The printed heading of the form. */
+.paper-head {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0.75rem;
+  padding-block: 0.4rem 0.2rem;
+  border-block-end: 3px double var(--print);
+  color: var(--print);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.paper-head b {
+  margin-inline-start: 0.4em;
+  font-family: 'Courier New', Courier, 'Liberation Mono', monospace;
+  font-size: 0.95rem;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+}
+
+.paper-scroll {
+  flex: 1 1 0;
+  min-block-size: 0;
+  padding: 0.5rem 0.75rem 0.6rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(92 67 34 / 0.5) transparent;
+  /* Lines scrolling off the top fade out rather than being cut through. */
+  mask-image: linear-gradient(transparent, #000 0.5rem);
+}
+
+.paper-scroll:focus-visible {
+  outline-color: var(--print);
+  outline-offset: -3px;
+}
+
+.paper-hint {
+  margin: 0.25rem 0 0;
+  color: var(--print);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.95rem;
+  font-style: italic;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* Typewritten groups of five: the letter typed, over the letter that lit. */
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.5ch;
+  font-family: 'Courier New', Courier, 'Liberation Mono', monospace;
+  /* On a phone, sized so that four groups just fill a line. */
+  font-size: clamp(1rem, (100cqi - 1.5rem) / 16.8, 1.3rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.12em;
+  /* A typewriter ribbon bleeds into the paper a little. */
+  text-shadow: 0 0 0.5px currentColor;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  /* The last letter's spacing would otherwise widen the gap between groups. */
+  margin-inline-end: -0.12em;
+}
+
+.group .out {
+  color: var(--red-ink);
+}
+
+.paper-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+}
+
+.paper-tools .spacer {
+  flex: 1;
+}
+
+.paper-tools .button {
+  padding: 0.25rem 0.85rem;
+  font-size: 0.9rem;
+}
+
 /* --- Forms --- */
 
-.label,
 legend,
 .legend {
   display: block;
@@ -325,36 +491,6 @@ legend,
   text-transform: uppercase;
 }
 
-.output {
-  min-block-size: 6rem;
-  margin: 0;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: #0d0a08;
-  color: var(--accent);
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  font-size: 1.6rem;
-  line-height: 1.35;
-  letter-spacing: 0.04em;
-  white-space: pre-wrap;
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-#input + .label {
-  margin-block-start: 1.25rem;
-}
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-block-start: 1rem;
-}
-
 .button {
   padding: 0.5rem 1rem;
   border: 1px solid var(--line);
@@ -371,21 +507,13 @@ legend,
   background: var(--surface);
 }
 
-/* The toggle shows its state with a mark as well as colour. */
-.toggle::before {
-  content: '\2713';
-  display: inline-block;
-  inline-size: 1.25em;
-  color: var(--accent);
-  visibility: hidden;
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
-.toggle[aria-pressed='true'] {
-  border-color: var(--accent);
-}
-
-.toggle[aria-pressed='true']::before {
-  visibility: visible;
+.button:disabled:hover {
+  border-color: var(--line);
 }
 
 .copy {
@@ -394,13 +522,20 @@ legend,
   align-items: center;
 }
 
+/* A bubble above the button, clear of the finger that pressed it. */
 .copy .tip {
   position: absolute;
-  inset-inline-start: calc(100% + 0.6rem);
-  color: var(--muted);
+  inset-block-end: calc(100% + 0.5rem);
+  inset-inline-end: 0;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--text);
+  color: #1b1510;
   font-size: 0.9rem;
   white-space: nowrap;
+  box-shadow: 0 0.2rem 0.75rem rgb(0 0 0 / 0.5);
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.15s;
 }
 
@@ -409,7 +544,7 @@ legend,
 }
 
 .copy-button[data-failed] + .tip {
-  color: var(--error);
+  background: var(--error);
 }
 
 fieldset,
