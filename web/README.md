@@ -40,9 +40,9 @@ Android app's `../res` directory, so both apps share one set of media.
 
 ## Differences from the Android app
 
-- On a phone the machine fills the screen: it is drawn at full width and
-  stretched vertically (up to `MAX_STRETCH` in `src/sim.ts`) to use the height,
-  as the Android app does. On wider screens it keeps its proportions.
+- The machine always keeps the proportions of its photo, at the full width
+  of a phone screen, where the Android app stretches it to fit. Only the closed
+  lid stretches to cover the screen.
 - One machine setup is shared by all tabs. Turning a rotor on the simulator
   changes the Start position in Settings, and the simulator keeps its place
   when you switch tabs (it resets only when a setting changes).

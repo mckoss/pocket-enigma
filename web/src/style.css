@@ -178,8 +178,8 @@ body {
 }
 
 /*
- * Phones: every pixel of height goes to the simulator, so the bar shrinks to
- * a single slim row of tabs, with just the version number beside them.
+ * Phones: the bar shrinks to a single slim row of tabs, with just the version
+ * number beside them, to leave the screen to the simulator.
  */
 @media (width < 40rem) {
   .app-bar {

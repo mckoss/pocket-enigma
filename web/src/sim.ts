@@ -21,13 +21,6 @@ export const SIM_HEIGHT = 1200;
 const STARTUP_MESSAGE = 'Press on cover to open.';
 const SIM_HINT = 'Press and hold a key to light up the code letter.';
 
-/**
- * Phone screens are much taller than the machine photo. Rather than leave
- * the spare height empty, the machine is stretched vertically to fill it (the
- * Android app does the same), up to this multiple of its natural height.
- */
-const MAX_STRETCH = 1.75;
-
 /** A lit lamp stays on at least this long, however brief the key press. */
 const MIN_LIGHT_MS = 1000;
 
@@ -214,9 +207,9 @@ export class EnigmaView {
   // --- Layout and drawing ---
 
   /**
-   * Fit the canvas into its container. It is never wider than the artwork's
-   * aspect ratio allows, but where the container is taller (a phone held
-   * upright) it stretches vertically to fill it.
+   * Fit the canvas into its container. The machine always keeps the
+   * proportions of its photo. Only the closed lid, which is plain wood, is
+   * stretched to cover the whole height of a tall (phone) screen.
    */
   private resize(): void {
     const parent = this.canvas.parentElement!;
@@ -225,7 +218,7 @@ export class EnigmaView {
 
     const aspect = SIM_WIDTH / SIM_HEIGHT;
     const width = Math.floor(Math.min(available.width, available.height * aspect));
-    const height = Math.floor(Math.min(available.height, (width / aspect) * MAX_STRETCH));
+    const height = this.lidClosed ? available.height : Math.floor(width / aspect);
     const dpr = window.devicePixelRatio || 1;
 
     this.canvas.style.width = `${width}px`;
@@ -265,11 +258,6 @@ export class EnigmaView {
     ctx.textBaseline = 'middle';
     ctx.font = `600 ${ROTOR_FONT_SIZE}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
 
-    // The letters are drawn fresh, so they need not share the photo's
-    // stretch: keep their proportions, a little larger in a taller window.
-    const stretch = this.canvas.height / SIM_HEIGHT / (this.canvas.width / SIM_WIDTH);
-    const letterScale = Math.min(stretch, 1.15);
-
     rcRotors.forEach((rc, i) => {
       // While a rotor is being dragged, show it part-way between letters.
       let iCenter = this.machine.position[i];
@@ -293,11 +281,7 @@ export class EnigmaView {
       for (let j = -1; j <= 2; j++) {
         // Letters run A, B, C... down the wheel: dragging up brings on the next.
         const ch = chFromI((iCenter + j + 26) % 26);
-        ctx.save();
-        ctx.translate(rc.centerX, rc.centerY + 2 + dyNudge + j * ROTOR_LETTER_PITCH);
-        ctx.scale(letterScale, letterScale / stretch);
-        ctx.fillText(ch, 0, 0);
-        ctx.restore();
+        ctx.fillText(ch, rc.centerX, rc.centerY + 2 + dyNudge + j * ROTOR_LETTER_PITCH);
       }
       ctx.restore();
     });
@@ -472,6 +456,7 @@ export class EnigmaView {
     if (this.lidClosed) {
       this.lidClosed = false;
       this.callbacks.toast(SIM_HINT);
+      this.resize(); // From the stretched lid to the machine's own shape
     }
     this.coverOpen = false;
     this.updateLabel();
