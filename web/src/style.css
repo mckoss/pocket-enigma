@@ -283,6 +283,7 @@ main {
 }
 
 .desk {
+  container: desk / inline-size;
   flex: 1 1 0;
   display: flex;
   flex-direction: column;
@@ -439,6 +440,7 @@ main {
 .paper-tools {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   padding: 0.4rem 0.5rem;
@@ -451,6 +453,38 @@ main {
 .paper-tools .button {
   padding: 0.25rem 0.85rem;
   font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.receiving-status {
+  padding-inline-start: 0.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Five buttons are a squeeze on a phone. */
+@container desk (width < 26rem) {
+  .paper-tools {
+    gap: 0.3rem;
+  }
+
+  .paper-tools .button {
+    padding-inline: 0.5rem;
+    font-size: 0.8rem;
+  }
+}
+
+@container desk (width < 21.5rem) {
+  .paper-tools {
+    gap: 0.2rem;
+    padding-inline: 0.35rem;
+  }
+
+  .paper-tools .button {
+    padding-inline: 0.3rem;
+    font-size: 0.75rem;
+  }
 }
 
 /* --- Forms --- */
