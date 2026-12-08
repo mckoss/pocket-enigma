@@ -12,7 +12,8 @@ Live at <https://mckoss.com/pocket-enigma/>.
   in groups of five. Undo, Clear, Paste and Copy text work on that record,
   and Copy link makes a link that delivers the message to someone else.
 - **Settings**: rotors, start position, ring settings and plugboard, or a
-  passkey that sets all four.
+  passkey that sets all four. The app starts from the passkey: your own if
+  you have set one, otherwise today's date.
 - **Info**: background and instructions.
 
 ## Develop
@@ -65,8 +66,16 @@ Android app's `../res` directory, so both apps share one set of media.
 - Copy link copies a link to the app with the coded letters in its fragment
   (`#m=LETTERS`), but never the settings. Opening it types the message out on
   the receiver's machine at two letters a second (Skip finishes it at once).
-  The receiver then chooses the sender's settings, and the paper is re-run
-  through them to show the original text.
+  It decodes by itself if the receiver's machine is set up like the sender's;
+  otherwise the receiver chooses the sender's settings, and the paper is
+  re-run through them to show the original text.
+- The app does not start at I-II-III MCK but from a passkey. By default that
+  is today's date (`2026-12-8`), so every copy of the app has the same setup
+  on the same date and links decode by themselves. A passkey the user sets is
+  kept in `localStorage` and used until changed, so two people sharing one
+  can exchange links privately on any day. Other settings changes are not
+  kept. While following the date, an app left open moves to the new day's
+  setup when the next message starts (Clear, or a link arriving).
 - Settings has a Passkey: a date, word or phrase that sets the rotors, start,
   rings and plugboard. It uses the same algorithm as the
   [Enigma Simulator](https://mckoss.com/enigma-simulator-js/), so the same

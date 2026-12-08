@@ -8,12 +8,17 @@
   Unlike the Android app there is one source of truth for the machine setup
   (`settings`): turning a rotor on the simulator changes the Start position in
   Settings, which is where Clear returns the rotors to.
+
+  The app starts with the setup given by a passkey: one the user has chosen,
+  which is remembered on the device, or otherwise today's date. So two people
+  who share a passkey (or just the date) can exchange message links that
+  decode themselves.
 */
 
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { Enigma, ROTOR_NAMES, chFromI, defaultSettings, groupLetters } from './enigma';
-import { datePasskey, settingsFromPasskey } from './passkey';
+import { datePasskey, loadPasskey, savePasskey, settingsFromPasskey } from './passkey';
 import { MAX_LETTERS, lettersFromHash, messageLink } from './link';
 import { EnigmaView } from './sim';
 import { play, unlock } from './sound';
@@ -31,7 +36,12 @@ const POSITIONS = ['Left', 'Middle', 'Right'];
 
 // --- Machine state ---
 
-const settings = defaultSettings();
+/** The user's own passkey, or null while the app follows the date. */
+let ownPasskey = loadPasskey();
+/** The date the daily setup was last taken from. */
+let dailyPasskey = datePasskey();
+
+const settings = { ...defaultSettings(), ...settingsFromPasskey(ownPasskey ?? dailyPasskey) };
 const machine = new Enigma(settings);
 let settingsError: string | null = null;
 
@@ -121,6 +131,7 @@ function undo(): void {
 /** Wipe the paper and return the rotors to the Start position. */
 function clear(): void {
   sim.dropKey();
+  followDate(); // A new message starts on today's setup
   tape.clear(settings.position);
   play('rotor');
   announce(`Message cleared. Rotors at ${spell(machine.position)}.`);
@@ -249,6 +260,7 @@ function takeLink(): void {
 /** Start typing the arriving message on the machine, on a clean sheet. */
 function startReceiving(): void {
   sim.dropKey();
+  followDate();
   tape.clear(settings.position);
   renderPaper(true);
   sim.machineChanged();
@@ -299,7 +311,7 @@ function stopReceiving(hint = false): void {
   receivingBar.hidden = true;
   tools.hidden = false;
   // At the bottom, to leave the message itself in view.
-  if (hint) showToast("Message received. Choose the sender's settings to decode it.", 'bottom');
+  if (hint) showToast("Message received. If it makes no sense, set the sender's passkey in Settings.", 'bottom');
 }
 
 byId('skip').addEventListener('click', () => finishReceiving());
@@ -386,6 +398,7 @@ const rotorSelects = makeSelects('rotors', ROTOR_NAMES, settings.rotors, 'rotor'
 const startSelects = makeSelects('start', ALPHA, settings.position, 'rotor start position');
 const ringSelects = makeSelects('rings', ALPHA, settings.rings, 'rotor ring setting');
 const plugboard = byId<HTMLInputElement>('plugboard');
+plugboard.value = settings.plugs;
 const plugError = byId('plug-error');
 
 /** Read the settings controls and set up the machine from them. */
@@ -446,15 +459,61 @@ for (const select of [...startSelects, ...ringSelects]) {
 plugboard.addEventListener('input', updateSettings);
 plugboard.addEventListener('change', showPlugError);
 
-// Passkey: derive the whole setup from a date, word or phrase.
+// Passkey: derive the whole setup from a date, word or phrase. A passkey of
+// the user's own is remembered; without one the app follows the date.
 const passkeyInput = byId<HTMLInputElement>('passkey');
 const passkeyError = byId('passkey-error');
-passkeyInput.value = datePasskey();
+const passkeyStatus = byId('passkey-status');
+const passkeyToday = byId<HTMLButtonElement>('passkey-today');
+passkeyInput.value = ownPasskey ?? dailyPasskey;
 
 function showPasskeyError(message: string): void {
   passkeyError.textContent = message;
   passkeyError.hidden = !message;
   passkeyInput.setAttribute('aria-invalid', String(Boolean(message)));
+}
+
+function showPasskeyStatus(): void {
+  passkeyStatus.textContent =
+    ownPasskey === null
+      ? "Following today's date: the setup changes each day."
+      : 'Your passkey is remembered on this device until you change it.';
+  passkeyToday.hidden = ownPasskey === null;
+}
+
+/** Set the controls, and so the machine, from a passkey. */
+function applyPasskey(passkey: string): void {
+  const key = settingsFromPasskey(passkey);
+  rotorSelects.forEach((select, i) => {
+    select.value = key.rotors[i];
+    select.dispatchEvent(new Event('swap'));
+  });
+  startSelects.forEach((select, i) => (select.value = key.position[i]));
+  ringSelects.forEach((select, i) => (select.value = key.rings[i]));
+  plugboard.value = key.plugs;
+  updateSettings();
+  showPlugError();
+}
+
+function announcePasskey(): void {
+  announce(
+    `Machine set from passkey. Rotors ${settings.rotors.join(', ')}. Start ${settings.position.join(' ')}. ` +
+      `Rings ${settings.rings.join(' ')}. Plugboard ${settings.plugs}.`,
+  );
+}
+
+/** Choose a passkey. Today's date is not a passkey of the user's own. */
+function choosePasskey(passkey: string | null): void {
+  dailyPasskey = datePasskey();
+  ownPasskey = passkey === dailyPasskey ? null : passkey;
+  savePasskey(ownPasskey);
+  passkeyInput.value = ownPasskey ?? dailyPasskey;
+  showPasskeyError('');
+  showPasskeyStatus();
+
+  play('rotor');
+  applyPasskey(ownPasskey ?? dailyPasskey);
+  announcePasskey();
 }
 
 function setFromPasskey(): void {
@@ -464,32 +523,38 @@ function setFromPasskey(): void {
     passkeyInput.focus();
     return;
   }
-  showPasskeyError('');
+  choosePasskey(passkey);
+}
 
-  const key = settingsFromPasskey(passkey);
-  rotorSelects.forEach((select, i) => {
-    select.value = key.rotors[i];
-    select.dispatchEvent(new Event('swap'));
-  });
-  startSelects.forEach((select, i) => (select.value = key.position[i]));
-  ringSelects.forEach((select, i) => (select.value = key.rings[i]));
-  plugboard.value = key.plugs;
-
-  play('rotor');
-  updateSettings();
-  announce(
-    `Machine set from passkey. Rotors ${key.rotors.join(', ')}. Start ${key.position.join(' ')}. ` +
-      `Rings ${key.rings.join(' ')}. Plugboard ${key.plugs}.`,
-  );
+/**
+ * While following the date, move on to today's setup if the date has changed
+ * since the last one was taken (the app can stay open for days). Called only
+ * when a message is about to start, so nothing on the paper changes under
+ * the reader.
+ */
+function followDate(): void {
+  const today = datePasskey();
+  if (ownPasskey !== null || today === dailyPasskey) return;
+  if (passkeyInput.value.trim() === dailyPasskey) passkeyInput.value = today;
+  dailyPasskey = today;
+  applyPasskey(today);
 }
 
 byId('passkey-set').addEventListener('click', setFromPasskey);
+passkeyToday.addEventListener('click', () => {
+  choosePasskey(null);
+  passkeyInput.focus(); // The button that had focus has just been hidden
+});
 passkeyInput.addEventListener('input', () => showPasskeyError(''));
 passkeyInput.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   e.preventDefault();
   setFromPasskey();
 });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && tape.length === 0 && !receiving) followDate();
+});
+showPasskeyStatus();
 
 // --- Tabs ---
 
