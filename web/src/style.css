@@ -1,0 +1,504 @@
+:root {
+  color-scheme: dark;
+
+  --bg: #14100c;
+  --surface: #211a14;
+  --surface-2: #2e241b;
+  --line: #4d3c2c;
+  --text: #f1e8d4;
+  --muted: #b9aa91;
+  --accent: #e8a850;
+  --error: #ff9c85;
+
+  --target-size: 24px;
+
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  overflow-wrap: break-word;
+  overscroll-behavior: none;
+}
+
+:where(button, select, input) {
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- App bar and tabs --- */
+
+.app-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1.5rem;
+  padding-block-start: env(safe-area-inset-top, 0px);
+  padding-inline: max(0.5rem, env(safe-area-inset-left, 0px)) max(0.5rem, env(safe-area-inset-right, 0px));
+  background: var(--surface);
+  border-block-end: 1px solid var(--line);
+}
+
+.app-bar h1 {
+  margin: 0.35rem 0.25rem 0.1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.app-bar h1 small {
+  margin-inline-start: 0.35em;
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.tablist {
+  display: flex;
+  flex: 1 1 20rem;
+  max-inline-size: 30rem;
+  margin-inline-start: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+[role='tab'] {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.35rem 0.75rem 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The Android app's tab icons, shared from its resources. */
+.tab-icon {
+  display: block;
+  inline-size: 24px;
+  block-size: 24px;
+  background: center / contain no-repeat;
+  opacity: 0.65;
+}
+
+#tab-sim .tab-icon {
+  background-image: url('../../res/drawable-hdpi/tab_enigma.png');
+}
+
+#tab-message .tab-icon {
+  background-image: url('../../res/drawable-hdpi/tab_message.png');
+}
+
+#tab-settings .tab-icon {
+  background-image: url('../../res/drawable-hdpi/tab_settings.png');
+}
+
+#tab-info .tab-icon {
+  background-image: url('../../res/drawable-hdpi/tab_info.png');
+}
+
+[role='tab']:hover {
+  color: var(--text);
+}
+
+[role='tab']:focus-visible {
+  outline-offset: -2px;
+}
+
+[role='tab'][aria-selected='true'] {
+  color: var(--text);
+}
+
+[role='tab'][aria-selected='true'] .tab-icon {
+  opacity: 1;
+}
+
+/* An underline that takes no space, so selecting never shifts the layout. */
+[role='tab'][aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--accent);
+}
+
+/* --- Panels --- */
+
+main {
+  display: grid;
+  min-block-size: 0;
+}
+
+.panel {
+  grid-area: 1 / 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.panel:focus-visible {
+  outline-offset: -2px;
+}
+
+.page {
+  max-inline-size: 34rem;
+  margin-inline: auto;
+  padding: 1.25rem max(1rem, env(safe-area-inset-right, 0px)) calc(2rem + env(safe-area-inset-bottom, 0px))
+    max(1rem, env(safe-area-inset-left, 0px));
+}
+
+/* --- Simulator --- */
+
+#panel-sim {
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #2a2018, var(--bg) 75%);
+}
+
+.sim-frame {
+  block-size: 100%;
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+.sim-stage {
+  display: grid;
+  place-items: center;
+  block-size: 100%;
+  overflow: hidden;
+}
+
+#sim {
+  display: block;
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.6);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* --- Forms --- */
+
+.label,
+legend,
+.legend {
+  display: block;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.text-field {
+  display: block;
+  inline-size: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  font-size: 1.125rem;
+}
+
+.text-field::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+  text-transform: none;
+}
+
+.text-field[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.upper {
+  text-transform: uppercase;
+}
+
+.output {
+  min-block-size: 6rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: #0d0a08;
+  color: var(--accent);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 1.6rem;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#input + .label {
+  margin-block-start: 1.25rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+}
+
+.button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--muted);
+}
+
+.button:active {
+  background: var(--surface);
+}
+
+/* The toggle shows its state with a mark as well as colour. */
+.toggle::before {
+  content: '\2713';
+  display: inline-block;
+  inline-size: 1.25em;
+  color: var(--accent);
+  visibility: hidden;
+}
+
+.toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.toggle[aria-pressed='true']::before {
+  visibility: visible;
+}
+
+.copy {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.copy .tip {
+  position: absolute;
+  inset-inline-start: calc(100% + 0.6rem);
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.copy-button:is([data-copied], [data-failed]) + .tip {
+  opacity: 1;
+}
+
+.copy-button[data-failed] + .tip {
+  color: var(--error);
+}
+
+fieldset,
+.field {
+  margin: 0 0 1.5rem;
+  padding: 0;
+  border: 0;
+}
+
+.selects {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.selects select {
+  flex: 0 1 6.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  font-size: 1.25rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.field-error {
+  margin: 0.4rem 0 0;
+  color: var(--error);
+  font-size: 0.9rem;
+}
+
+/* --- Info --- */
+
+.prose h2 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.15rem;
+  text-wrap: balance;
+}
+
+.prose h2:first-child {
+  margin-block-start: 0;
+}
+
+.prose p,
+.prose li {
+  text-wrap: pretty;
+}
+
+.prose p {
+  margin: 0 0 0.75rem;
+}
+
+.prose ul {
+  margin: 0 0 0.75rem;
+  padding-inline-start: 1.25rem;
+}
+
+.prose li {
+  margin-block-end: 0.35rem;
+}
+
+.prose a {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.prose code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  background: var(--surface-2);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+.colophon {
+  margin-block-start: 2rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* --- Toasts --- */
+
+/* Hints sit near the top, so they never cover the keyboard they describe. */
+#toasts {
+  position: fixed;
+  inset: calc(6.5rem + env(safe-area-inset-top, 0px)) 0 auto;
+  inline-size: fit-content;
+  max-inline-size: calc(100vw - 2rem);
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow: visible;
+}
+
+#toasts[data-placement='bottom'] {
+  inset: auto 0 calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.35rem 0.35rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--text);
+  color: #1b1510;
+  box-shadow: 0 0.25rem 1.25rem rgb(0 0 0 / 0.55);
+  animation: toast-in 0.2s ease-out;
+}
+
+.toast-close {
+  flex: none;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.toast-close:hover {
+  background: rgb(0 0 0 / 0.1);
+}
+
+.toast-close:focus-visible {
+  outline-color: #1b1510;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 -0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+
+  .copy .tip {
+    transition: none;
+  }
+}

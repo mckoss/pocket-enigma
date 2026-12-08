@@ -1,5 +1,8 @@
 Pocket Engima Machine for Android
 
+There is also a web version (an installable PWA written in TypeScript) in
+[web/](web/README.md), published at <https://mckoss.com/pocket-enigma/>.
+
 # Build instructions
 
 Download Android SDK -> place in $HOME/android-sdks
