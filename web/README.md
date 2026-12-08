@@ -96,10 +96,14 @@ Android app's `../res` directory, so both apps share one set of media.
   (`kitten-2026-12-8`), so a group who share one get a private passkey that
   still changes every day. With no prefix the passkey of the day is the plain
   date, which is what the Enigma Simulator offers.
-- A passkey the user types and sets is fixed: it is used every day until
-  changed, and the button beside the prefix ("Use prefix", or "Use today's
-  date" when the prefix is empty) goes back to the passkey of the day. The
-  prefix and a fixed passkey are kept in `localStorage`; other settings
+- A passkey the user types and sets is fixed if it has no date in it
+  (`kitten`): it is used every day until changed. One that ends in a date
+  (`2026-12-8`, `fox-2026-12-1`) sets the machine for that date, and from the
+  next Clear or opening of the app follows today's date with the same words
+  before it, in place of the remembered prefix. The button beside the prefix
+  ("Use prefix", or "Use today's date" when the prefix is empty) goes back to
+  the passkey of the day. The prefix and a passkey of the user's own are
+  kept in `localStorage`; other settings
   changes are not kept. While following the date, the setup is today's when
   the app opens and never changes by itself, even past midnight: Clear (or
   the button beside the prefix) moves a machine on another day's setup to

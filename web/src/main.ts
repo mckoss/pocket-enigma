@@ -44,18 +44,23 @@ let ownPasskey = loadPasskey();
 let prefix = loadPrefix();
 
 /**
- * The passkey the machine starts from, and goes back to on Clear: the user's
- * own, or else the passkey of the day.
+ * The passkey the machine starts from, and goes back to on Clear. It is the
+ * passkey of the day, unless the user has set one of their own. One of their
+ * own that ends in a date keeps up with the calendar too: what they have
+ * chosen is what comes before the date (which may be nothing), in place of
+ * the remembered prefix. Only a passkey with no date in it never changes.
  */
 function homeKey(): string {
-  return ownPasskey ?? withPrefix(prefix, datePasskey());
+  const own = ownPasskey === null ? null : datedPasskey(ownPasskey);
+  if (ownPasskey !== null && !own) return ownPasskey;
+  return withPrefix(own ? own.prefix : prefix, datePasskey());
 }
 
 /**
  * The passkey the setup was last taken from. It is the home passkey when the
  * app opens, and changes only when the user starts afresh (Clear, or a button
- * in Settings) or a message written on another date arrives, which sets the
- * same passkey with that date in it. It never changes by itself, even if the
+ * in Settings, where a passkey can be set for any date) or a message written
+ * on another date arrives, which sets the same passkey with that date in it. It never changes by itself, even if the
  * app stays open past midnight.
  */
 let machineKey = homeKey();
@@ -136,7 +141,8 @@ function renderPaper(all = false): void {
   paperStart.textContent = tape.start.map(chFromI).join('');
   paperCount.textContent = empty ? '' : `${entries.length} ${entries.length === 1 ? 'letter' : 'letters'}`;
   paperText.textContent = empty ? '' : `Typed: ${groupLetters(tape.input)}. Lit: ${groupLetters(tape.output)}.`;
-  undoButton.disabled = clearButton.disabled = copyButton.disabled = copyLinkButton.disabled = empty;
+  // Not Clear: it also moves a machine left on another day's setup to today's.
+  undoButton.disabled = copyButton.disabled = copyLinkButton.disabled = empty;
 
   paperScroll.scrollTop = paperScroll.scrollHeight;
 }
@@ -156,17 +162,11 @@ function undo(): void {
 /** Wipe the paper and return the rotors to the Start position. */
 function clear(): void {
   sim.dropKey();
-  const moved = goHome(); // The next message starts on the user's own setup
+  const moved = goHome(); // The next message starts on today's setup
   tape.clear(settings.position);
   play('rotor');
-  if (moved) {
-    showToast(
-      ownPasskey === null
-        ? `The machine is now set for today, ${machineDate()}.`
-        : `The machine is back on your passkey, ${machineKey}.`,
-      'bottom',
-    );
-  } else announce(`Message cleared. Rotors at ${spell(machine.position)}.`);
+  if (moved) showToast(`The machine is now set for today, ${machineDate()}.`, 'bottom');
+  else announce(`Message cleared. Rotors at ${spell(machine.position)}.`);
   renderPaper();
   sim.machineChanged();
 }
@@ -548,17 +548,19 @@ function showPasskeyError(message: string): void {
 }
 
 function showPasskeyStatus(): void {
-  const away = machineKey !== homeKey();
+  const own = ownPasskey === null ? null : datedPasskey(ownPasskey);
   passkeyStatus.textContent =
-    ownPasskey !== null
-      ? away
-        ? `Set for ${machineDate()}, the date of the last message. Clear, on the Enigma tab, goes back to your passkey.`
-        : 'This passkey is remembered on this device. It stays the same until you change it.'
-      : away
+    ownPasskey !== null && !own
+      ? 'This passkey is remembered on this device. It stays the same until you change it.'
+      : machineKey !== homeKey()
         ? `Set for ${machineDate()}. Clear, on the Enigma tab, moves on to today's date.`
-        : prefix
-          ? "Following today's date with your prefix: the setup changes each day."
-          : "Following today's date: the setup changes each day.";
+        : own
+          ? own.prefix
+            ? `Following today's date with "${own.prefix}" before it, in place of your prefix: the setup changes each day.`
+            : "Following today's date without your prefix: the setup changes each day."
+          : prefix
+            ? "Following today's date with your prefix: the setup changes each day."
+            : "Following today's date: the setup changes each day.";
 }
 
 /** Set the controls, and so the machine, from a passkey. */
@@ -580,16 +582,18 @@ function announcePasskey(): void {
 }
 
 /**
- * Choose a fixed passkey, or null to follow the date from today. The passkey
- * of the day is not a fixed one, however it is arrived at; nor is the one the
- * machine is on, when that is another day's.
+ * Choose a passkey, or null to follow the date from today with the remembered
+ * prefix. The machine is set from exactly what was chosen, for whatever date
+ * is in it; what is remembered is only how it differs from the passkey of the
+ * day (see homeKey), and nothing at all if it is the one the machine is on.
  */
 function choosePasskey(passkey: string | null): void {
   // Setting the passkey the machine is already on changes nothing about whose it is.
   if (passkey === null || passkey !== machineKey) {
-    ownPasskey = passkey === withPrefix(prefix, datePasskey()) ? null : passkey;
+    const dated = passkey === null ? null : datedPasskey(passkey);
+    ownPasskey = passkey === null || dated?.prefix === prefix ? null : passkey;
     savePasskey(ownPasskey);
-    machineKey = homeKey();
+    machineKey = passkey ?? homeKey();
   }
   passkeyInput.value = machineKey;
   showPasskeyError('');
