@@ -643,16 +643,7 @@ fieldset,
 }
 
 .passkey-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  margin-block-start: 0.6rem;
-}
-
-.passkey-status .field-help {
-  flex: 1 1 14rem;
-  margin: 0;
+  margin: 0.6rem 0 0;
 }
 
 /* --- Info --- */

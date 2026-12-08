@@ -27,30 +27,58 @@ export function settingsFromPasskey(passkey: string): PasskeySettings {
   };
 }
 
-/** The passkey offered to start with: today's date, as the other app writes it. */
+/** Today's date as a passkey, as the other app writes it. */
 export function datePasskey(date = new Date()): string {
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 }
 
-// --- A passkey of the user's own, remembered on this device ---
+/**
+ * The passkey of the day. With no prefix it is the date alone, which is what
+ * the other app offers; a group who share a secret prefix get a passkey of
+ * their own that still changes every day, such as "kitten-2026-12-8".
+ */
+export function dailyPasskey(prefix: string, date = new Date()): string {
+  prefix = prefix.trim();
+  return prefix ? `${prefix}-${datePasskey(date)}` : datePasskey(date);
+}
 
-const STORE_KEY = 'pocket-enigma.passkey';
+// --- What is remembered on this device ---
 
-/** The user's own passkey, or null if the app is following the date. */
-export function loadPasskey(): string | null {
+const PASSKEY_KEY = 'pocket-enigma.passkey';
+const PREFIX_KEY = 'pocket-enigma.prefix';
+
+function load(key: string): string | null {
   try {
-    return localStorage.getItem(STORE_KEY) || null;
+    return localStorage.getItem(key) || null;
   } catch {
     return null; // Storage is not available (some private modes)
   }
 }
 
-/** Remember the user's own passkey; null goes back to following the date. */
-export function savePasskey(passkey: string | null): void {
+function save(key: string, value: string | null): void {
   try {
-    if (passkey === null) localStorage.removeItem(STORE_KEY);
-    else localStorage.setItem(STORE_KEY, passkey);
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
   } catch {
-    // Not remembered: the passkey still applies until the app is closed.
+    // Not remembered: the value still applies until the app is closed.
   }
+}
+
+/** A fixed passkey of the user's own, or null if the app is following the date. */
+export function loadPasskey(): string | null {
+  return load(PASSKEY_KEY);
+}
+
+/** Remember a fixed passkey; null goes back to following the date. */
+export function savePasskey(passkey: string | null): void {
+  save(PASSKEY_KEY, passkey);
+}
+
+/** The prefix put before the date in the passkey of the day ('' for none). */
+export function loadPrefix(): string {
+  return load(PREFIX_KEY) ?? '';
+}
+
+export function savePrefix(prefix: string): void {
+  save(PREFIX_KEY, prefix);
 }

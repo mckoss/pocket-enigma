@@ -9,16 +9,17 @@
   (`settings`): turning a rotor on the simulator changes the Start position in
   Settings, which is where Clear returns the rotors to.
 
-  The app starts with the setup given by a passkey: one the user has chosen,
-  which is remembered on the device, or otherwise today's date. So two people
-  who share a passkey (or just the date) can exchange message links that
-  decode themselves.
+  The app starts with the setup given by a passkey. By default that is the
+  passkey of the day: today's date, with the user's prefix (if they have set
+  one) before it. Or it is a fixed passkey the user has chosen. The prefix and
+  fixed passkey are remembered on the device, so people who share one can
+  exchange message links that decode themselves.
 */
 
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { Enigma, ROTOR_NAMES, chFromI, defaultSettings, groupLetters } from './enigma';
-import { datePasskey, loadPasskey, savePasskey, settingsFromPasskey } from './passkey';
+import { dailyPasskey, loadPasskey, loadPrefix, savePasskey, savePrefix, settingsFromPasskey } from './passkey';
 import { MAX_LETTERS, lettersFromHash, messageLink } from './link';
 import { EnigmaView } from './sim';
 import { play, unlock } from './sound';
@@ -36,12 +37,14 @@ const POSITIONS = ['Left', 'Middle', 'Right'];
 
 // --- Machine state ---
 
-/** The user's own passkey, or null while the app follows the date. */
+/** A fixed passkey of the user's own, or null while the app follows the date. */
 let ownPasskey = loadPasskey();
-/** The date the daily setup was last taken from. */
-let dailyPasskey = datePasskey();
+/** Put before the date in the passkey of the day; '' for the date alone. */
+let prefix = loadPrefix();
+/** The passkey of the day the setup was last taken from. */
+let dailyKey = dailyPasskey(prefix);
 
-const settings = { ...defaultSettings(), ...settingsFromPasskey(ownPasskey ?? dailyPasskey) };
+const settings = { ...defaultSettings(), ...settingsFromPasskey(ownPasskey ?? dailyKey) };
 const machine = new Enigma(settings);
 let settingsError: string | null = null;
 
@@ -459,13 +462,14 @@ for (const select of [...startSelects, ...ringSelects]) {
 plugboard.addEventListener('input', updateSettings);
 plugboard.addEventListener('change', showPlugError);
 
-// Passkey: derive the whole setup from a date, word or phrase. A passkey of
-// the user's own is remembered; without one the app follows the date.
+// Passkey: derive the whole setup from a date, word or phrase. By default the
+// app follows the passkey of the day; a fixed passkey can be set instead.
 const passkeyInput = byId<HTMLInputElement>('passkey');
 const passkeyError = byId('passkey-error');
 const passkeyStatus = byId('passkey-status');
-const passkeyToday = byId<HTMLButtonElement>('passkey-today');
-passkeyInput.value = ownPasskey ?? dailyPasskey;
+const prefixInput = byId<HTMLInputElement>('prefix');
+passkeyInput.value = ownPasskey ?? dailyKey;
+prefixInput.value = prefix;
 
 function showPasskeyError(message: string): void {
   passkeyError.textContent = message;
@@ -475,10 +479,11 @@ function showPasskeyError(message: string): void {
 
 function showPasskeyStatus(): void {
   passkeyStatus.textContent =
-    ownPasskey === null
-      ? "Following today's date: the setup changes each day."
-      : 'Your passkey is remembered on this device until you change it.';
-  passkeyToday.hidden = ownPasskey === null;
+    ownPasskey !== null
+      ? 'This passkey is remembered on this device. It stays the same until you change it.'
+      : prefix
+        ? "Following today's date with your prefix: the setup changes each day."
+        : "Following today's date: the setup changes each day.";
 }
 
 /** Set the controls, and so the machine, from a passkey. */
@@ -502,17 +507,20 @@ function announcePasskey(): void {
   );
 }
 
-/** Choose a passkey. Today's date is not a passkey of the user's own. */
+/**
+ * Choose a fixed passkey, or null to follow the date. The passkey of the day
+ * is not a fixed one, however it is arrived at.
+ */
 function choosePasskey(passkey: string | null): void {
-  dailyPasskey = datePasskey();
-  ownPasskey = passkey === dailyPasskey ? null : passkey;
+  dailyKey = dailyPasskey(prefix);
+  ownPasskey = passkey === dailyKey ? null : passkey;
   savePasskey(ownPasskey);
-  passkeyInput.value = ownPasskey ?? dailyPasskey;
+  passkeyInput.value = ownPasskey ?? dailyKey;
   showPasskeyError('');
   showPasskeyStatus();
 
   play('rotor');
-  applyPasskey(ownPasskey ?? dailyPasskey);
+  applyPasskey(ownPasskey ?? dailyKey);
   announcePasskey();
 }
 
@@ -526,6 +534,14 @@ function setFromPasskey(): void {
   choosePasskey(passkey);
 }
 
+/** Follow the date, with whatever prefix is in its field. */
+function useTodaysDate(): void {
+  prefix = prefixInput.value.trim();
+  prefixInput.value = prefix;
+  savePrefix(prefix);
+  choosePasskey(null);
+}
+
 /**
  * While following the date, move on to today's setup if the date has changed
  * since the last one was taken (the app can stay open for days). Called only
@@ -533,24 +549,26 @@ function setFromPasskey(): void {
  * the reader.
  */
 function followDate(): void {
-  const today = datePasskey();
-  if (ownPasskey !== null || today === dailyPasskey) return;
-  if (passkeyInput.value.trim() === dailyPasskey) passkeyInput.value = today;
-  dailyPasskey = today;
+  const today = dailyPasskey(prefix);
+  if (ownPasskey !== null || today === dailyKey) return;
+  if (passkeyInput.value.trim() === dailyKey) passkeyInput.value = today;
+  dailyKey = today;
   applyPasskey(today);
 }
 
+function onEnter(input: HTMLInputElement, action: () => void): void {
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    action();
+  });
+}
+
 byId('passkey-set').addEventListener('click', setFromPasskey);
-passkeyToday.addEventListener('click', () => {
-  choosePasskey(null);
-  passkeyInput.focus(); // The button that had focus has just been hidden
-});
+byId('passkey-today').addEventListener('click', useTodaysDate);
+onEnter(passkeyInput, setFromPasskey);
+onEnter(prefixInput, useTodaysDate);
 passkeyInput.addEventListener('input', () => showPasskeyError(''));
-passkeyInput.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter') return;
-  e.preventDefault();
-  setFromPasskey();
-});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && tape.length === 0 && !receiving) followDate();
 });
