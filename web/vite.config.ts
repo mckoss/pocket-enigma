@@ -30,6 +30,10 @@ export default defineConfig({
         background_color: '#14100c',
         theme_color: '#14100c',
         categories: ['education', 'utilities'],
+        // A message link goes to the window that is already open, rather than
+        // opening another. Only the link's fragment differs, so the open page
+        // is not reloaded: it gets a hashchange event (see takeLink in main.ts).
+        launch_handler: { client_mode: ['navigate-existing', 'auto'] },
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
