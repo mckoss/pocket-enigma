@@ -577,6 +577,37 @@ fieldset,
   font-size: 0.9rem;
 }
 
+.passkey {
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.field-help {
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-wrap: pretty;
+}
+
+.field-help a {
+  color: var(--accent);
+}
+
+.passkey-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.passkey-row .text-field {
+  flex: 1 1 10rem;
+  inline-size: auto;
+}
+
+.passkey-row .button {
+  flex: none;
+}
+
 /* --- Info --- */
 
 .prose h2 {

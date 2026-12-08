@@ -13,6 +13,7 @@
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { Enigma, ROTOR_NAMES, chFromI, defaultSettings, groupLetters } from './enigma';
+import { datePasskey, settingsFromPasskey } from './passkey';
 import { EnigmaView } from './sim';
 import { play, unlock } from './sound';
 import { Tape } from './tape';
@@ -345,6 +346,51 @@ for (const select of [...startSelects, ...ringSelects]) {
 // (or on trying to leave the tab), and clears as soon as it is fixed.
 plugboard.addEventListener('input', updateSettings);
 plugboard.addEventListener('change', showPlugError);
+
+// Passkey: derive the whole setup from a date, word or phrase.
+const passkeyInput = byId<HTMLInputElement>('passkey');
+const passkeyError = byId('passkey-error');
+passkeyInput.value = datePasskey();
+
+function showPasskeyError(message: string): void {
+  passkeyError.textContent = message;
+  passkeyError.hidden = !message;
+  passkeyInput.setAttribute('aria-invalid', String(Boolean(message)));
+}
+
+function setFromPasskey(): void {
+  const passkey = passkeyInput.value.trim();
+  if (!passkey) {
+    showPasskeyError('Enter a passkey.');
+    passkeyInput.focus();
+    return;
+  }
+  showPasskeyError('');
+
+  const key = settingsFromPasskey(passkey);
+  rotorSelects.forEach((select, i) => {
+    select.value = key.rotors[i];
+    select.dispatchEvent(new Event('swap'));
+  });
+  startSelects.forEach((select, i) => (select.value = key.position[i]));
+  ringSelects.forEach((select, i) => (select.value = key.rings[i]));
+  plugboard.value = key.plugs;
+
+  play('rotor');
+  updateSettings();
+  announce(
+    `Machine set from passkey. Rotors ${key.rotors.join(', ')}. Start ${key.position.join(' ')}. ` +
+      `Rings ${key.rings.join(' ')}. Plugboard ${key.plugs}.`,
+  );
+}
+
+byId('passkey-set').addEventListener('click', setFromPasskey);
+passkeyInput.addEventListener('input', () => showPasskeyError(''));
+passkeyInput.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  setFromPasskey();
+});
 
 // --- Tabs ---
 

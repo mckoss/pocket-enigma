@@ -108,6 +108,29 @@
             />
             <p id="plug-error" class="field-error" hidden></p>
           </div>
+
+          <div class="field passkey">
+            <label class="legend" for="passkey">Passkey</label>
+            <p id="passkey-help" class="field-help">
+              A date, word or phrase that sets everything above. The same passkey gives the same setup in the
+              <a href="https://mckoss.com/enigma-simulator-js/" target="_blank" rel="noopener">Enigma Simulator</a>.
+            </p>
+            <div class="passkey-row">
+              <input
+                id="passkey"
+                class="text-field"
+                type="text"
+                aria-describedby="passkey-help passkey-error"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="go"
+              />
+              <button type="button" id="passkey-set" class="button">Set from passkey</button>
+            </div>
+            <p id="passkey-error" class="field-error" hidden></p>
+          </div>
         </div>
       </section>
 
@@ -164,6 +187,11 @@
             </li>
             <li><strong>Rings</strong>: the position of each rotor's letter ring relative to its wiring.</li>
             <li><strong>Plugboard</strong>: pairs of letters swapped by plug cables, such as <code>AB CD</code>.</li>
+            <li>
+              <strong>Passkey</strong>: sets all four from a date, word or phrase, so two people who agree on a
+              passkey get the same setup. Capital letters matter. The same passkey gives the same setup in the
+              <a href="https://mckoss.com/enigma-simulator-js/" target="_blank" rel="noopener">Enigma Simulator</a>.
+            </li>
           </ul>
 
           <h2>Find out more</h2>
