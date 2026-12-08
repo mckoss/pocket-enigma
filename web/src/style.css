@@ -77,7 +77,6 @@ body {
 
 .app-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   column-gap: 1.5rem;
   padding-block-start: env(safe-area-inset-top, 0px);
@@ -87,7 +86,8 @@ body {
 }
 
 .app-bar h1 {
-  margin: 0.35rem 0.25rem 0.1rem;
+  flex: none;
+  margin: 0 0.25rem;
   font-size: 0.95rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -177,6 +177,57 @@ body {
   border-block-end: 3px solid var(--accent);
 }
 
+/*
+ * Phones: every pixel of height goes to the simulator, so the bar shrinks to
+ * a single slim row of tabs, with just the version number beside them.
+ */
+@media (width < 40rem) {
+  .app-bar {
+    column-gap: 0;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+
+  .app-bar h1 {
+    order: 1;
+    margin: 0 0.5rem 0 0.25rem;
+    line-height: 1;
+  }
+
+  /* Still the page's heading for screen readers. */
+  .app-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .app-bar h1 small {
+    margin: 0;
+    font-size: 0.65rem;
+  }
+
+  .tablist {
+    flex: 1 1 0;
+    max-inline-size: none;
+    margin: 0;
+  }
+
+  [role='tab'] {
+    flex: 1 1 0;
+    gap: 0;
+    padding: 0.3rem 0.15rem 0.35rem;
+    font-size: 0.7rem;
+    line-height: 1.2;
+  }
+
+  .tab-icon {
+    inline-size: 18px;
+    block-size: 18px;
+  }
+}
+
 /* --- Panels --- */
 
 main {
@@ -208,9 +259,13 @@ main {
   background: radial-gradient(ellipse at 50% 40%, #2a2018, var(--bg) 75%);
 }
 
+/*
+ * No bottom inset: the foot of the photo is plain wood, so it can run under
+ * the phone's home indicator and leave more room for the machine.
+ */
 .sim-frame {
   block-size: 100%;
-  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
 .sim-stage {
@@ -440,7 +495,7 @@ fieldset,
 /* Hints sit near the top, so they never cover the keyboard they describe. */
 #toasts {
   position: fixed;
-  inset: calc(6.5rem + env(safe-area-inset-top, 0px)) 0 auto;
+  inset: calc(4rem + env(safe-area-inset-top, 0px)) 0 auto;
   inline-size: fit-content;
   max-inline-size: calc(100vw - 2rem);
   margin: 0 auto;

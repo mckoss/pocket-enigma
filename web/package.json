@@ -1,9 +1,12 @@
 {
   "name": "pocket-enigma",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Pocket Enigma Machine - an Enigma cipher machine simulator as an installable web app.",
   "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "dev": "vite",
     "build": "npm run typecheck && vite build",
