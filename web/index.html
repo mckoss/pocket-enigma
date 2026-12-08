@@ -57,7 +57,7 @@
 
               <div id="tools" class="paper-tools" role="group" aria-label="Message tools">
                 <button type="button" id="undo" class="button" disabled>Undo</button>
-                <button type="button" id="clear" class="button" disabled>Clear</button>
+                <button type="button" id="clear" class="button">Clear</button>
                 <button type="button" id="paste" class="button">Paste</button>
                 <span class="spacer"></span>
                 <span class="copy">
@@ -260,7 +260,7 @@
           </p>
           <p>
             After a message from another date, the machine stays on that day's setup until you press Clear,
-            which moves it on to today's for your reply. The setup never changes by itself, even past midnight.
+            which always moves it on to today's for your reply. The setup never changes by itself, even past midnight.
           </p>
           <p>
             The date goes in the link whenever your passkey ends in one, whether it is the passkey of the day
@@ -305,9 +305,11 @@
             </li>
             <li><strong>Sound effects</strong>: turn off to silence the clicks of the keys and rotors.</li>
             <li>
-              A passkey you type yourself and set stays the same every day until you change it; Use prefix (or,
-              with no prefix, Use today's date) goes back to following the date. The prefix and a passkey of your own are remembered on this
-              device. Other changes to the settings last only until the app is closed.
+              A passkey you type yourself with no date in it, such as <code>kitten</code>, stays the same every
+              day until you change it. One that ends in a date sets the machine for that date; Clear then
+              moves on to today's date, keeping whatever you typed before the date. Use prefix (or, with no
+              prefix, Use today's date) goes back to your daily prefix. The prefix and a passkey of your own
+              are remembered on this device. Other changes to the settings last only until the app is closed.
             </li>
           </ul>
 
