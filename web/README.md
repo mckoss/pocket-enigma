@@ -70,12 +70,18 @@ Android app's `../res` directory, so both apps share one set of media.
   otherwise the receiver chooses the sender's settings, and the paper is
   re-run through them to show the original text.
 - The app does not start at I-II-III MCK but from a passkey. By default that
-  is today's date (`2026-12-8`), so every copy of the app has the same setup
-  on the same date and links decode by themselves. A passkey the user sets is
-  kept in `localStorage` and used until changed, so two people sharing one
-  can exchange links privately on any day. Other settings changes are not
-  kept. While following the date, an app left open moves to the new day's
-  setup when the next message starts (Clear, or a link arriving).
+  is the passkey of the day: today's date (`2026-12-8`), so every copy of the
+  app has the same setup on the same date and links decode by themselves.
+- A **daily prefix** set in Settings goes before the date
+  (`kitten-2026-12-8`), so a group who share one get a private passkey that
+  still changes every day. With no prefix the passkey of the day is the plain
+  date, which is what the Enigma Simulator offers.
+- A passkey the user types and sets is fixed: it is used every day until
+  changed, and "Use today's date" goes back to the passkey of the day. The
+  prefix and a fixed passkey are kept in `localStorage`; other settings
+  changes are not kept. While following the date, an app left open moves to
+  the new day's setup when the next message starts (Clear, or a link
+  arriving).
 - Settings has a Passkey: a date, word or phrase that sets the rotors, start,
   rings and plugboard. It uses the same algorithm as the
   [Enigma Simulator](https://mckoss.com/enigma-simulator-js/), so the same

@@ -151,9 +151,29 @@
               <button type="button" id="passkey-set" class="button">Set from passkey</button>
             </div>
             <p id="passkey-error" class="field-error" hidden></p>
-            <div class="passkey-status">
-              <p id="passkey-status" class="field-help"></p>
-              <button type="button" id="passkey-today" class="button" hidden>Use today's date</button>
+            <p id="passkey-status" class="field-help passkey-status"></p>
+          </div>
+
+          <div class="field">
+            <label class="legend" for="prefix">Daily prefix</label>
+            <p id="prefix-help" class="field-help">
+              Optional. A secret word shared with your correspondents. It goes before the date, as in
+              <code>kitten-2026-12-8</code>, so your passkey still changes every day but only you and they know it.
+            </p>
+            <div class="passkey-row">
+              <input
+                id="prefix"
+                class="text-field"
+                type="text"
+                placeholder="None"
+                aria-describedby="prefix-help"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck="false"
+                enterkeyhint="go"
+              />
+              <button type="button" id="passkey-today" class="button">Use today's date</button>
             </div>
           </div>
         </div>
@@ -217,12 +237,13 @@
           <p>
             Out of the box it is: every copy of the app starts from the day's date, so a link opened on the date
             it was written decodes by itself. Anyone can read such a message. To keep yours private, agree a
-            passkey with your correspondent and each set it once in Settings; your links to each other then
-            decode on any day, and nobody else's machine can read them.
+            daily prefix with your correspondents and each enter it once in Settings: your links to each other
+            then decode by themselves, on the date they were written, and nobody else's machine can read them.
           </p>
           <p>
-            If a message arrives as nonsense, set the sender's passkey (or the date it was written) in Settings:
-            the paper is run through the new setup without being typed again.
+            If a message arrives as nonsense, it was written with another passkey or on another date. Set the
+            sender's passkey in Settings, for instance <code>kitten-2026-12-7</code> for yesterday's: the paper
+            is run through the new setup without being typed again. Then press Use today's date to go back.
           </p>
 
           <h2>Settings</h2>
@@ -241,9 +262,17 @@
             </li>
             <li>
               The app starts from the passkey each time it opens. Until you set one of your own, that is today's
-              date, written like <code>2026-12-8</code>, so the setup changes every day. A passkey of your own is
-              remembered on this device until you change it; other changes to the settings last only until the
-              app is closed.
+              date, written like <code>2026-12-8</code>, so the setup changes every day.
+            </li>
+            <li>
+              <strong>Daily prefix</strong>: a secret word put before the date, as in
+              <code>kitten-2026-12-8</code>. A group who share a prefix get a passkey of their own that still
+              changes every day. Enter it and press Use today's date.
+            </li>
+            <li>
+              A passkey you type yourself and set stays the same every day until you change it; Use today's date
+              goes back to following the date. The prefix and a passkey of your own are remembered on this
+              device. Other changes to the settings last only until the app is closed.
             </li>
           </ul>
 
