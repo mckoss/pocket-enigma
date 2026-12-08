@@ -3,7 +3,11 @@
 
   Decoded once into Web Audio buffers so they can be retriggered with no
   latency. Browsers only allow audio after a user gesture, so the context is
-  created (or resumed) by unlock(), which the app calls on the first input.
+  created (or resumed) by unlock(), which the app calls on every input.
+
+  A touch only counts as a gesture when the finger lifts, so a context made
+  as the finger lands starts out suspended. unlock() therefore has to run
+  again on the way up, and play() asks once more in case it was missed.
 
   The user can turn the effects off in Settings; the choice is remembered.
 */
@@ -49,20 +53,26 @@ async function loadEffect(ctx: AudioContext, effect: SoundEffect): Promise<void>
   }
 }
 
-/** Call from a user gesture (pointerdown / keydown) to enable audio. */
+/** Call from every user gesture (pointer down and up, click, keydown) to enable audio. */
 export function unlock(): void {
   if (!context) {
     if (typeof AudioContext === 'undefined') return;
     context = new AudioContext();
     for (const effect of Object.keys(urls) as SoundEffect[]) void loadEffect(context, effect);
   }
-  if (context.state === 'suspended') void context.resume();
+  if (context.state !== 'running') void context.resume().catch(() => {});
 }
 
 /** Play an effect from the start, cutting off a previous play of the same one. */
 export function play(effect: SoundEffect): void {
   const buffer = buffers.get(effect);
-  if (!enabled || !context || !buffer || context.state !== 'running') return;
+  if (!enabled || !context || !buffer) return;
+  if (context.state !== 'running') {
+    // Not allowed to play yet. Ask again: it is granted once the page has
+    // had a gesture, and the next effect will then be heard.
+    void context.resume().catch(() => {});
+    return;
+  }
 
   playing.get(effect)?.stop();
 
