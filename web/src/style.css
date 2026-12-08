@@ -268,6 +268,7 @@ main {
   display: grid;
   place-items: end center;
   block-size: 100%;
+  overflow: clip; /* The lid swings out past the case as it opens */
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
@@ -317,16 +318,100 @@ main {
   }
 }
 
-/* The closed lid covers the whole case, desk and all. */
-.lid-closed .desk {
+/* --- The lid ---
+ *
+ * Plain wood over the whole case, desk and all (so the photo of it, having no
+ * features, is simply stretched to fit). Pressed, it swings up on a hinge
+ * along its top edge, towards the viewer, until it is edge-on and gone.
+ */
+.lid-closed .desk,
+.lid-closed #sim {
   visibility: hidden;
 }
 
-.lid-closed #sim {
+.lid {
   position: absolute;
   inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  place-items: center;
+  gap: 1.75rem;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  background: #b7814b url('../../res/drawable/lid.jpg') center / 100% 100% no-repeat;
+  font: inherit;
+  cursor: pointer;
+  /* The eye is level with the hinge, so at a right angle nothing shows. */
+  transform-origin: 50% 0;
+  transform: perspective(220cqh) rotateX(0deg);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lid:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -6px;
+}
+
+/* The lid darkens as it tips out of the light. */
+.lid::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Cut into the wood: dark in the groove, a lit lip below, a shadowed one above. */
+.lid-text {
+  color: rgb(50 25 6 / 0.68);
+  font-family: 'Copperplate', 'Copperplate Gothic Bold', 'Copperplate Gothic Light', Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.1rem, 6.2cqw, 2rem);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-shadow:
+    0 0.07em 0.03em rgb(255 230 190 / 0.7),
+    0 -0.06em 0.05em rgb(24 8 0 / 0.6);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* A slip of paper left on the lid. */
+.lid-note {
+  padding: 0.55rem 1rem;
+  border-radius: 1px;
+  background: linear-gradient(175deg, #efe2c0, #dcc898);
+  box-shadow: 0 0.15rem 0.5rem rgb(0 0 0 / 0.45);
+  color: #1f1a14;
+  font-family: 'Courier New', Courier, 'Liberation Mono', monospace;
+  font-size: clamp(0.95rem, 4.4cqw, 1.2rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  rotate: -2.5deg;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Opening. Without motion it simply fades away. */
+.lid.opening {
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lid.opening {
+    opacity: 1;
+    transform: perspective(220cqh) rotateX(90deg);
+    transition: transform 1.2s cubic-bezier(0.5, 0, 0.35, 1);
+  }
+
+  .lid.opening::after {
+    opacity: 0.55;
+    transition: opacity 1.2s ease-in;
+  }
 }
 
 /* --- The paper record of the message --- */
@@ -588,21 +673,112 @@ fieldset,
   border: 0;
 }
 
-.selects {
+/* --- Thumbwheels: the rotors, their start letters and ring settings ---
+ *
+ * Each shows its value in a window, with the values either side peeping in
+ * above and below, and is set by sliding them with a finger. See wheel.ts.
+ */
+.wheels {
   display: flex;
   justify-content: center;
   gap: 0.75rem;
 }
 
-.selects select {
-  flex: 0 1 6.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
+.wheel {
+  --cell: 1.9rem;
+
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.wheel-drum {
+  position: relative;
+  inline-size: 4.5rem;
+  block-size: calc(var(--cell) * 2.7);
+  overflow: hidden;
+  border: 1px solid #0b0806;
   border-radius: 0.5rem;
-  background: var(--surface);
-  font-size: 1.25rem;
-  text-align: center;
+  /* An ivory band, curving away into shadow above and below. */
+  background: linear-gradient(#6f6853, #d9d0b3 24%, #f6efd8 42%, #f6efd8 58%, #d9d0b3 76%, #6f6853);
+  box-shadow: inset 0 0 0.3rem rgb(0 0 0 / 0.7);
+  color: #17120c;
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: ns-resize;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wheel-drum:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wheel-strip {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: 0;
+  display: grid;
+  grid-auto-rows: var(--cell);
+  translate: 0 calc(-50% + var(--offset, 0px));
+}
+
+.wheel-strip span {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+/* The values not in the window are fainter. */
+.wheel-strip span:not(:nth-child(3)) {
+  opacity: 0.55;
+}
+
+.wheel.dragging .wheel-strip span {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wheel:not(.dragging) .wheel-strip {
+    transition: translate 0.14s ease-out;
+  }
+}
+
+/* Arrows, for a mouse: a finger slides the wheel itself. */
+.wheel-arrows {
+  display: none;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+@media (any-pointer: fine) {
+  .wheel-arrows {
+    display: flex;
+  }
+}
+
+.wheel-arrow {
+  flex: 1;
+  inline-size: 1.9rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.65rem;
+  line-height: 1;
   cursor: pointer;
+}
+
+.wheel-arrow:hover {
+  border-color: var(--accent);
+}
+
+.wheel-arrow:active {
+  background: var(--line);
 }
 
 .field-error {

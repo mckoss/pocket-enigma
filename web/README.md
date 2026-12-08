@@ -35,6 +35,7 @@ which `nvm use` and the deploy workflow both read.
     src/enigma.ts      the cipher (port of src/org/startpad/Enigma.java)
     src/sim.ts         the simulator canvas (port of EnigmaView.java)
     src/tape.ts        the record of the message typed, with undo
+    src/wheel.ts       the thumbwheels on the Settings page
     src/link.ts        links that carry a message
     src/passkey.ts     machine setup from a passkey
     src/random.ts, src/mersenne-twister.ts
@@ -55,6 +56,14 @@ Android app's `../res` directory, so both apps share one set of media.
   the screen at full width, and the room above it holds the paper record; on
   a wide screen the paper goes beside it. The closed lid, being plain wood,
   stretches to cover both.
+- The lid says "Press to open", cut into the wood, in place of the Android
+  app's pop-up message, and swings up on a hinge along its top edge when
+  pressed (it fades instead if the device asks for reduced motion). A message
+  waiting from a link is a slip of paper on the lid.
+- The rotors, start letters and ring settings are thumbwheels rather than
+  drop-down lists: slide one with a finger, press the value above or below
+  to step to it, or use the arrow buttons shown for a mouse. From the
+  keyboard they are spinbuttons (arrow keys, Home, End, or type the value).
 - There is no Message tab. The paper record does its job: Paste types a whole
   text through the machine (spelling out digits, as `7` to SEVEN), Copy copies the result (browsers do not allow
   copying on every keystroke, as the Android app did), Undo takes back a

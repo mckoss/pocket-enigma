@@ -4,22 +4,21 @@
 
   Ported from EnigmaView.java. All geometry is in the 1024 x 1200 coordinate
   system of the original artwork (res/values/dimens.xml). The page's styles
-  give the canvas the artwork's proportions, so the photo is never distorted;
-  only the closed lid, being plain wood, is stretched over whatever it covers.
+  give the canvas the artwork's proportions, so the photo is never distorted.
+
+  The wooden lid is the page's own (it covers the paper too, and swings up
+  when pressed); this view only knows whether it is closed.
 */
 
 import { chFromI, type Enigma } from './enigma';
 import { play } from './sound';
 
-import lidUrl from '../../res/drawable/lid.jpg';
 import enigmaUrl from '../../res/drawable/enigma.jpg';
 import coverOpenUrl from '../../res/drawable/cover_open.jpg';
 import lettersUrl from '../../res/drawable/letters.png';
 
 export const SIM_WIDTH = 1024;
 export const SIM_HEIGHT = 1200;
-
-const STARTUP_MESSAGE = 'Press on cover to open.';
 
 /** A lit lamp stays on at least this long, however brief the key press. */
 const MIN_LIGHT_MS = 1000;
@@ -147,14 +146,12 @@ export interface SimCallbacks {
   type(ch: string): string;
   /** The lid has been opened. */
   onLidOpened(): void;
-  toast(message: string): void;
   announce(message: string): void;
 }
 
 export class EnigmaView {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly images = {
-    lid: loadImage(lidUrl),
     enigma: loadImage(enigmaUrl),
     coverOpen: loadImage(coverOpenUrl),
     letters: loadImage(lettersUrl),
@@ -202,11 +199,6 @@ export class EnigmaView {
     this.updateLabel();
   }
 
-  /** Greet the user, as the Android app does on launch. */
-  showStartupHint(): void {
-    if (this.lidClosed) this.callbacks.toast(STARTUP_MESSAGE);
-  }
-
   get isLidClosed(): boolean {
     return this.lidClosed;
   }
@@ -241,16 +233,15 @@ export class EnigmaView {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingQuality = 'high';
 
-    const photo = this.lidClosed ? this.images.lid : this.coverOpen ? this.images.coverOpen : this.images.enigma;
+    const photo = this.coverOpen ? this.images.coverOpen : this.images.enigma;
     if (!photo.complete || photo.naturalWidth === 0) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       return;
     }
 
-    // The lid is plain wood, so it simply stretches to cover everything.
-    // The machine photos are drawn on a canvas of their own proportions.
+    // The canvas has the photos' own proportions.
     ctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
-    if (this.lidClosed || this.coverOpen) return;
+    if (this.coverOpen) return;
 
     ctx.setTransform(canvas.width / SIM_WIDTH, 0, 0, canvas.height / SIM_HEIGHT, 0, 0);
     this.drawRotors();
@@ -318,11 +309,9 @@ export class EnigmaView {
   }
 
   private updateLabel(): void {
-    const label = this.lidClosed
-      ? 'Enigma machine with its lid closed. Press to open.'
-      : this.coverOpen
-        ? 'Enigma machine with the cover off, showing the rotors. Press to close.'
-        : `Enigma machine. Rotors at ${this.machine.sPosition().split('').join(' ')}.`;
+    const label = this.coverOpen
+      ? 'Enigma machine with the cover off, showing the rotors. Press to close.'
+      : `Enigma machine. Rotors at ${this.machine.sPosition().split('').join(' ')}.`;
     this.canvas.setAttribute('aria-label', label);
   }
 
