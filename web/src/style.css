@@ -251,7 +251,8 @@ main {
 /* --- Simulator --- */
 
 #panel-sim {
-  overflow: hidden;
+  /* Scrolls only where the window is too short for the case (see .sim-frame). */
+  overflow: hidden auto;
   background: radial-gradient(ellipse at 50% 40%, #2a2018, var(--bg) 75%);
 }
 
@@ -260,8 +261,8 @@ main {
  * the bottom of the screen, as wide as it can be. The room above it goes to
  * the "desk": a sheet of paper recording the message, and its tools.
  *
- * No bottom inset: the foot of the photo is plain wood, so it can run under
- * the phone's home indicator and leave more room for the machine.
+ * The case stops short of the phone's navigation bar or home indicator, so
+ * the whole machine shows, down to the foot of its case.
  */
 .sim-frame {
   container: sim / size;
@@ -270,11 +271,25 @@ main {
   block-size: 100%;
   overflow: clip; /* The lid swings out past the case as it opens */
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+/*
+ * In a very short upright window (a page embedded in another app, say) the
+ * case keeps a workable height and the view scrolls instead.
+ */
+@media (max-aspect-ratio: 11 / 10) {
+  .sim-frame {
+    min-block-size: 30rem;
+  }
 }
 
 .sim-case {
-  /* The machine's width: all of it, unless that would squeeze out the desk. */
-  --machine: min(100cqw, (100cqh - max(9.5rem, 24cqh)) * 1024 / 1200);
+  /*
+   * The machine's width: all of it, unless that would squeeze the desk to
+   * less than a couple of lines of paper.
+   */
+  --machine: min(100cqw, (100cqh - max(12rem, 28cqh)) * 1024 / 1200);
 
   position: relative;
   display: flex;
