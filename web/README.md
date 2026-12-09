@@ -130,6 +130,15 @@ kept in `localStorage` until all of it has been typed out, and put back if the
 update arrives while it is still what the paper shows, so it is delivered
 again after the reload.
 
+## Analytics
+
+`index.html` loads `https://mckoss.com/js/mk.js`, the shared loader for the
+Umami tracker at stats.mckoss.com, which records page views under the
+mckoss.com website (no cookies; not on localhost). The tag has
+`data-exclude-hash`, because a message link carries its letters in the
+address's fragment: the fragment is left out of recorded URLs and referrers.
+The script is not precached, so offline the app simply runs without it.
+
 ## Licence
 
 [MIT](../LICENSE). `src/mersenne-twister.ts` is a port of the reference
