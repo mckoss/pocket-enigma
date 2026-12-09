@@ -1,6 +1,6 @@
 {
   "name": "pocket-enigma",
-  "version": "1.8.5",
+  "version": "1.8.6",
   "private": true,
   "license": "MIT",
   "description": "Pocket Enigma Machine - an Enigma cipher machine simulator as an installable web app.",
