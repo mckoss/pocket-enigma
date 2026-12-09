@@ -124,4 +124,9 @@ the app's header. Bump it with `npm version <patch|minor> --no-git-tag-version`.
 Pushing to `master` runs `.github/workflows/pages.yml`, which tests, builds
 and deploys `web/dist` to GitHub Pages (Settings > Pages > Source must be
 "GitHub Actions"). The service worker updates installed copies automatically
-the next time they are opened online.
+the next time they are opened online. The new version needs the page
+reloaded, which wipes the paper, so the app reloads only where nothing is
+lost: before the lid has been opened, or while it is out of sight with an
+empty paper; otherwise the new version is there the next time it opens. A
+message from a link is kept (in `sessionStorage`) until it has been typed
+out, so it survives that reload, or one by the user.

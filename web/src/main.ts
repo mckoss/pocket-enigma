@@ -24,10 +24,9 @@ import { MAX_LETTERS, messageFromHash, messageLink } from './link';
 import { EnigmaView } from './sim';
 import { Wheel } from './wheel';
 import { play, setSoundEnabled, soundEnabled, unlock } from './sound';
+import { loadSession, saveSession } from './store';
 import { Tape, spellDigits } from './tape';
 import { announce, hideToast, showToast } from './toast';
-
-registerSW({ immediate: true });
 
 function byId<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -310,17 +309,28 @@ function showReceivingStatus(): void {
   receivingStatus.textContent = `Receiving ${incomingTotal - incoming.length} of ${incomingTotal}`;
 }
 
+/** Where a message is kept from when it is taken until it is on the paper. */
+const UNDELIVERED_KEY = 'pocket-enigma.incoming';
+
 /** Take a message from the page's address, if it has one, ready to type out. */
-function takeLink(): void {
-  const { letters, date } = messageFromHash(location.hash);
+function takeLink(starting = false): void {
+  let { letters, date } = messageFromHash(location.hash);
+  if (letters) {
+    // Taken from the address, so that going back to it doesn't replay the message.
+    history.replaceState(null, '', location.pathname + location.search);
+  } else if (starting) {
+    // One that was still waiting, or arriving, when the app reloaded.
+    ({ letters, date } = messageFromHash(loadSession(UNDELIVERED_KEY) ?? ''));
+  }
   if (!letters) return;
-  // The message is taken once: a reload, or going back, doesn't replay it.
-  history.replaceState(null, '', location.pathname + location.search);
 
   stopReceiving();
   incoming = letters;
   incomingTotal = letters.length;
   incomingDate = date;
+  // Kept until it has been typed out: the app may reload before then, to
+  // update itself or because the user asks.
+  saveSession(UNDELIVERED_KEY, messageLink('', letters, date));
 
   if (!simIsShowing() && !settingsError) selectTab(byId<HTMLButtonElement>('tab-sim'));
   if (sim.isLidClosed) {
@@ -384,6 +394,7 @@ function stopReceiving(hint = false): void {
   if (!receiving) return;
 
   receiving = false;
+  saveSession(UNDELIVERED_KEY, null); // It is all on the paper now
   sim.keysLocked = false;
   receivingBar.hidden = true;
   tools.hidden = false;
@@ -395,7 +406,7 @@ function stopReceiving(hint = false): void {
 }
 
 byId('skip').addEventListener('click', () => finishReceiving());
-window.addEventListener('hashchange', takeLink);
+window.addEventListener('hashchange', () => takeLink());
 
 // Copy buttons. Declared in the markup with invoker commands
 // (command="--copy" commandfor="groups"); older browsers get a click handler.
@@ -745,7 +756,32 @@ if (!Object.hasOwn(HTMLElement.prototype, 'focusGroup')) {
   void import('@microsoft/focusgroup-polyfill/shadowless').then(({ polyfill }) => polyfill(document.body));
 }
 
+// --- Updates ---
+//
+// A new version installs itself in the background and then wants the page
+// reloaded. A reload wipes the paper, shuts the lid and stops a message that
+// is arriving, so it waits for a moment when the user would not see it or
+// lose anything: before the lid has been opened (a message waiting under it
+// is kept), or while the app is out of sight with nothing on the paper.
+// Failing that, the new version is simply there the next time the app opens.
+
+let updateReady = false;
+
+function updateIfUnnoticed(): void {
+  if (!updateReady || tape.length > 0 || receiving) return;
+  if (sim.isLidClosed || document.visibilityState === 'hidden') location.reload();
+}
+
+registerSW({
+  immediate: true,
+  onNeedReload() {
+    updateReady = true;
+    updateIfUnnoticed();
+  },
+});
+document.addEventListener('visibilitychange', updateIfUnnoticed);
+
 // --- Go ---
 
 renderPaper();
-takeLink();
+takeLink(true);
