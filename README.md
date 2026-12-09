@@ -43,3 +43,7 @@ Making and signing a release.
     $ jarsigner -verbose -sigalg MD5withRSA -digestalg SHA1 -keystore startpad-release.keystore \
         EnigmaApp-release-unsigned.apk startpad_release
     $ mv EnigmaApp-release-unsigned.apk EnigmaApp.apk
+
+# License
+
+[MIT](LICENSE).

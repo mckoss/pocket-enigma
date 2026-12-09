@@ -124,9 +124,13 @@ the app's header. Bump it with `npm version <patch|minor> --no-git-tag-version`.
 Pushing to `master` runs `.github/workflows/pages.yml`, which tests, builds
 and deploys `web/dist` to GitHub Pages (Settings > Pages > Source must be
 "GitHub Actions"). The service worker updates installed copies automatically
-the next time they are opened online. The new version needs the page
-reloaded, which wipes the paper, so the app reloads only where nothing is
-lost: before the lid has been opened, or while it is out of sight with an
-empty paper; otherwise the new version is there the next time it opens. A
-message from a link is kept (in `sessionStorage`) until it has been typed
-out, so it survives that reload, or one by the user.
+the next time they are opened online, reloading the page as soon as the new
+version is ready. That wipes the paper, but not a message from a link: it is
+kept in `localStorage` until all of it has been typed out, and put back if the
+update arrives while it is still what the paper shows, so it is delivered
+again after the reload.
+
+## Licence
+
+[MIT](../LICENSE). `src/mersenne-twister.ts` is a port of the reference
+MT19937 and keeps its authors' own (BSD-style) notice.

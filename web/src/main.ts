@@ -24,7 +24,7 @@ import { MAX_LETTERS, messageFromHash, messageLink } from './link';
 import { EnigmaView } from './sim';
 import { Wheel } from './wheel';
 import { play, setSoundEnabled, soundEnabled, unlock } from './sound';
-import { loadSession, saveSession } from './store';
+import { load, save } from './store';
 import { Tape, spellDigits } from './tape';
 import { announce, hideToast, showToast } from './toast';
 
@@ -309,8 +309,17 @@ function showReceivingStatus(): void {
   receivingStatus.textContent = `Receiving ${incomingTotal - incoming.length} of ${incomingTotal}`;
 }
 
-/** Where a message is kept from when it is taken until it is on the paper. */
+/**
+ * Where a message is kept (in localStorage, as a link's fragment) from when
+ * it is taken until all of it is on the paper. The app can reload, or be
+ * closed, before then: most often to update itself, moments after a link has
+ * opened it.
+ */
 const UNDELIVERED_KEY = 'pocket-enigma.incoming';
+/** The message being delivered, as kept there. */
+let undelivered = '';
+/** The last message delivered: as it was kept, and the letters it put on the paper. */
+let delivered: { kept: string; letters: string } | null = null;
 
 /** Take a message from the page's address, if it has one, ready to type out. */
 function takeLink(starting = false): void {
@@ -319,18 +328,18 @@ function takeLink(starting = false): void {
     // Taken from the address, so that going back to it doesn't replay the message.
     history.replaceState(null, '', location.pathname + location.search);
   } else if (starting) {
-    // One that was still waiting, or arriving, when the app reloaded.
-    ({ letters, date } = messageFromHash(loadSession(UNDELIVERED_KEY) ?? ''));
+    // One that was still waiting, or arriving, when the app last stopped.
+    ({ letters, date } = messageFromHash(load(UNDELIVERED_KEY) ?? ''));
   }
   if (!letters) return;
 
   stopReceiving();
+  delivered = null;
   incoming = letters;
   incomingTotal = letters.length;
   incomingDate = date;
-  // Kept until it has been typed out: the app may reload before then, to
-  // update itself or because the user asks.
-  saveSession(UNDELIVERED_KEY, messageLink('', letters, date));
+  undelivered = messageLink('', letters, date);
+  save(UNDELIVERED_KEY, undelivered);
 
   if (!simIsShowing() && !settingsError) selectTab(byId<HTMLButtonElement>('tab-sim'));
   if (sim.isLidClosed) {
@@ -394,7 +403,9 @@ function stopReceiving(hint = false): void {
   if (!receiving) return;
 
   receiving = false;
-  saveSession(UNDELIVERED_KEY, null); // It is all on the paper now
+  // It is all on the paper now.
+  save(UNDELIVERED_KEY, null);
+  delivered = { kept: undelivered, letters: tape.input };
   sim.keysLocked = false;
   receivingBar.hidden = true;
   tools.hidden = false;
@@ -758,28 +769,20 @@ if (!Object.hasOwn(HTMLElement.prototype, 'focusGroup')) {
 
 // --- Updates ---
 //
-// A new version installs itself in the background and then wants the page
-// reloaded. A reload wipes the paper, shuts the lid and stops a message that
-// is arriving, so it waits for a moment when the user would not see it or
-// lose anything: before the lid has been opened (a message waiting under it
-// is kept), or while the app is out of sight with nothing on the paper.
-// Failing that, the new version is simply there the next time the app opens.
-
-let updateReady = false;
-
-function updateIfUnnoticed(): void {
-  if (!updateReady || tape.length > 0 || receiving) return;
-  if (sim.isLidClosed || document.visibilityState === 'hidden') location.reload();
-}
+// A new version installs itself in the background, and the page is reloaded
+// as soon as it is ready, usually a few seconds after the app opens. That
+// wipes the paper and shuts the lid. A message from a link is not lost by
+// it: one still waiting or arriving is kept anyway (see takeLink), and one
+// that has just been typed out, and is still what the paper shows, is put
+// back to be delivered again.
 
 registerSW({
   immediate: true,
   onNeedReload() {
-    updateReady = true;
-    updateIfUnnoticed();
+    if (delivered && tape.input === delivered.letters) save(UNDELIVERED_KEY, delivered.kept);
+    location.reload();
   },
 });
-document.addEventListener('visibilitychange', updateIfUnnoticed);
 
 // --- Go ---
 
