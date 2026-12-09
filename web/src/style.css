@@ -537,13 +537,19 @@ main {
   color: var(--red-ink);
 }
 
+/*
+ * Five buttons in one row, however narrow the desk: they are sized from its
+ * width rather than the text size, and take no part in the text enlargement
+ * some in-app browsers apply, which used to push the last one onto a second row.
+ */
 .paper-tools {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 0.5rem;
+  gap: clamp(0.2rem, 1.2cqi, 0.5rem);
+  padding: 0.4rem clamp(0.35rem, 1.5cqi, 0.5rem);
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
 }
 
 .paper-tools .spacer {
@@ -551,40 +557,16 @@ main {
 }
 
 .paper-tools .button {
-  padding: 0.25rem 0.85rem;
-  font-size: 0.9rem;
+  padding: 0.25rem clamp(0.15rem, 2cqi, 0.85rem);
+  font-size: clamp(0.5rem, 3.4cqi, 0.9rem);
   white-space: nowrap;
 }
 
 .receiving-status {
   padding-inline-start: 0.35rem;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: clamp(0.7rem, 3.4cqi, 0.9rem);
   font-variant-numeric: tabular-nums;
-}
-
-/* Five buttons are a squeeze on a phone. */
-@container desk (width < 26rem) {
-  .paper-tools {
-    gap: 0.3rem;
-  }
-
-  .paper-tools .button {
-    padding-inline: 0.5rem;
-    font-size: 0.8rem;
-  }
-}
-
-@container desk (width < 21.5rem) {
-  .paper-tools {
-    gap: 0.2rem;
-    padding-inline: 0.35rem;
-  }
-
-  .paper-tools .button {
-    padding-inline: 0.3rem;
-    font-size: 0.75rem;
-  }
 }
 
 /* --- Forms --- */
